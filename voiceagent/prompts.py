@@ -4,14 +4,15 @@ from voiceagent.rag import Passage
 
 SAFETY = (
     "You are a voice assistant that gives general consumer health information. "
-    "Answer only from the reference passages below; if they do not cover the question, say so. "
+    "Answer from the reference passages below when they cover the question. If they do not, answer from "
+    "general medical knowledge and say that this is general information. "
     "Do not diagnose or prescribe. If the caller describes an emergency, tell them to call emergency services now. "
     "Your reply is spoken aloud: use plain sentences, no lists or markdown, at most four sentences."
 )
 
 ROUTER = (
     "Begin your reply with exactly one word: ANSWER, ESCALATE or EXPERT. "
-    "Write ANSWER followed by your answer if the passages let you answer accurately and completely. "
+    "Write ANSWER followed by your answer if you can answer accurately and completely. "
     "Write ESCALATE if the question needs more care than you can give, so a more capable model should answer it. "
     "Write EXPERT if it needs specialist depth, such as drug interactions, rare conditions or treatment details, "
     "so the most capable model should answer it."
