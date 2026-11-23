@@ -12,10 +12,10 @@ import json
 import random
 from pathlib import Path
 
-import httpx
 import numpy as np
 
 from voiceagent.audio.mix import mix_at_snr
+from voiceagent.clients import make_http
 from voiceagent.audio.wav import read_wav, resample, write_wav
 
 VOICES = ["af_heart", "af_bella", "af_nicole", "am_adam", "am_michael"]
@@ -45,7 +45,7 @@ async def main_async(a: argparse.Namespace) -> None:
     sem = asyncio.Semaphore(a.concurrency)
     rows: list[dict | None] = [None] * len(questions)
 
-    async with httpx.AsyncClient(timeout=120) as http:
+    async with make_http(120) as http:
         async def one(i: int, q: dict) -> None:
             voice = pyrng.choice(VOICES)
             snr = conditions[i % len(conditions)]

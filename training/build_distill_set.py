@@ -24,9 +24,9 @@ import random
 from dataclasses import asdict
 from pathlib import Path
 
-import httpx
 
 from voiceagent.analysis.judge import filler_has_medical_claim, judge_answer
+from voiceagent.clients import make_http
 from voiceagent.llm_batch import chat, read_jsonl, run_resumable
 from voiceagent.prompts import ROUTER, ROUTER_GENERATED_FILLER, build_messages
 from voiceagent.rag import Passage
@@ -62,7 +62,7 @@ def retrieve(split: str, work: Path, index_dir: str | None, k: int, limit: int |
 
 async def answers(work: Path, tier: str, url: str, model: str, concurrency: int, max_tokens: int) -> None:
     items = read_jsonl(work / "retrieved.jsonl")
-    async with httpx.AsyncClient(timeout=300) as http:
+    async with make_http(300) as http:
         async def one(item: dict) -> dict:
             text = await chat(http, url, model, build_messages(item["question"], _passages(item)), max_tokens)
             return {"answer": text.strip()}
@@ -74,7 +74,7 @@ async def label(work: Path, url: str, model: str, concurrency: int) -> None:
     small = {a["key"]: a["answer"] for a in read_jsonl(work / "answers_small.jsonl")}
     large = {a["key"]: a["answer"] for a in read_jsonl(work / "answers_large.jsonl")}
     items = [it for it in items if it["key"] in small and it["key"] in large]
-    async with httpx.AsyncClient(timeout=300) as http:
+    async with make_http(300) as http:
         async def one(item: dict) -> dict:
             q, ref = item["question"], item["answer"]
             js = await judge_answer(http, url, model, q, ref, small[item["key"]])

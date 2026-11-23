@@ -12,8 +12,8 @@ import subprocess
 import time
 from pathlib import Path
 
-import httpx
 
+from voiceagent.clients import make_http
 from voiceagent.config import POLICIES, load_config
 from voiceagent.orchestrator import Orchestrator
 from voiceagent.rag import make_retriever
@@ -74,8 +74,7 @@ async def run(config: str, eval_path: str, n: int, policy: str, duration: float,
     def clock() -> float:
         return time.perf_counter() - t0
 
-    limits = httpx.Limits(max_connections=2000, max_keepalive_connections=500)
-    async with httpx.AsyncClient(timeout=cfg.request_timeout_s, limits=limits) as http:
+    async with make_http(cfg.request_timeout_s, max_connections=2000, max_keepalive=500) as http:
         orch = Orchestrator(cfg, http, make_retriever(cfg.rag), clock)
         await orch.start()
         t0 = time.perf_counter()

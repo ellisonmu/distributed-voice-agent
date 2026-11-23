@@ -17,9 +17,9 @@ import random
 from collections import Counter
 from pathlib import Path
 
-import httpx
 
 from voiceagent.analysis.common import load_run, measured_turns
+from voiceagent.clients import make_http
 from voiceagent.llm_batch import chat, parse_json_object, read_jsonl, run_resumable
 
 VERDICTS = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
@@ -75,7 +75,7 @@ async def grade(runs: list[str], eval_path: str, url: str, model: str, out: Path
             if r["error"] is None and r["answer"] and references.get(r["question_id"]):
                 items.append({"key": turn_key(r), "turn": r, "reference": references[r["question_id"]]})
 
-    async with httpx.AsyncClient(timeout=300) as http:
+    async with make_http(300) as http:
         async def work(item: dict) -> dict:
             r = item["turn"]
             result = await judge_answer(http, url, model, r["question_text"], item["reference"], r["answer"])

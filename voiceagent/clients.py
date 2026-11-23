@@ -10,6 +10,18 @@ from typing import AsyncIterator
 
 import httpx
 
+# uvicorn (our ASR/TTS servers and vLLM) closes a connection after 5 s idle, and httpx by
+# default reuses an idle connection for up to 5 s. A request sent on a connection the server is
+# closing at that moment fails with an empty httpx.ReadError (about 1 turn in 100 in the 16-GPU
+# runs). Expiring idle connections well before the server does removes the race.
+KEEPALIVE_EXPIRY_S = 2.0
+
+
+def make_http(timeout: float, max_connections: int = 100, max_keepalive: int = 20) -> httpx.AsyncClient:
+    limits = httpx.Limits(max_connections=max_connections, max_keepalive_connections=max_keepalive,
+                          keepalive_expiry=KEEPALIVE_EXPIRY_S)
+    return httpx.AsyncClient(timeout=timeout, limits=limits)
+
 
 @dataclass
 class Endpoint:
