@@ -1,12 +1,13 @@
 """Builds the dataset that teaches the 8B to route (ANSWER / ESCALATE / EXPERT) and to say a
-natural filler line, by distilling from the 70B. Stages, each resumable, all under --work-dir:
+natural filler line, by distilling from the larger models. Stages, each resumable, all under --work-dir:
 
   retrieve   CPU only. RAG passages for every question in the fine-tuning split.
   answers    Plain answers from one tier (run once with --tier small against the 8B server,
              once with --tier large against the 70B server).
-  label      Against the 70B: judge both answers against MedQuAD's reference, label the
-             question, write a filler line for escalated questions, and reject filler that
-             contains a medical claim.
+  label      Against a judge model (the 405B by default; see slurm/distill_label_405b.sbatch):
+             judge both answers against MedQuAD's reference, label the question, write a filler
+             line for escalated questions, and reject filler that contains a medical claim.
+             The judge's model, revision and prompt hash go to label_meta.json.
   assemble   No server. Writes train.jsonl / val.jsonl in the format training/train_router.py reads.
 
 Labels: the 8B's answer is correct -> ANSWER; otherwise the 70B's is correct -> ESCALATE;
@@ -25,7 +26,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 
-from voiceagent.analysis.judge import filler_has_medical_claim, judge_answer
+from voiceagent.analysis.judge import filler_has_medical_claim, judge_answer, judge_provenance
 from voiceagent.clients import make_http
 from voiceagent.llm_batch import chat, read_jsonl, run_resumable
 from voiceagent.prompts import ROUTER, ROUTER_GENERATED_FILLER, build_messages
@@ -70,6 +71,10 @@ async def answers(work: Path, tier: str, url: str, model: str, concurrency: int,
 
 
 async def label(work: Path, url: str, model: str, concurrency: int) -> None:
+    meta, meta_path = judge_provenance(url, model), work / "label_meta.json"
+    if meta_path.exists() and json.loads(meta_path.read_text()) != meta:
+        raise SystemExit(f"{meta_path} names a different judge; labels from two judges must not be mixed")
+    meta_path.write_text(json.dumps(meta, indent=2))
     items = read_jsonl(work / "retrieved.jsonl")
     small = {a["key"]: a["answer"] for a in read_jsonl(work / "answers_small.jsonl")}
     large = {a["key"]: a["answer"] for a in read_jsonl(work / "answers_large.jsonl")}
@@ -147,7 +152,7 @@ def main() -> None:
         asyncio.run(answers(a.work_dir, a.tier, a.url, a.model, a.concurrency, a.max_tokens))
     elif a.stage == "label":
         if not (a.url and a.model):
-            p.error("label needs --url and --model (the 70B)")
+            p.error("label needs --url and --model (the judge)")
         asyncio.run(label(a.work_dir, a.url, a.model, a.concurrency))
     else:
         assemble(a.work_dir, a.val_fraction, a.seed)

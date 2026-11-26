@@ -1,5 +1,14 @@
 # Task 2: inspection of saved retrieval passages
 
+**Owner:** Thomas Wei. **Status:** done 2026-11-17 (last Task 2 commit, `85eb4ee`); the
+handoff archive was checksum-verified and extracted on Perlmutter on 2026-11-18.
+
+**Jobs:** index builds `61462525` (Health Topics baseline, 2,047 vectors), `61464498`
+(Genetics, 5,689) and `61466521` (Genetics + metadata, 8,227, the default `rag_index/`);
+caller audio `61504677` (clean pilot), `61505157` (noise pilot) and `61505948` (full batch,
+2,504 clips).
+
+
 This is a preliminary assistant inspection of existing Perlmutter output, not a new
 experiment, a clinical assessment, a human grade, or an answer-accuracy benchmark.
 Thomas's confirmation is pending. Assessments concern whether the retrieved text supports

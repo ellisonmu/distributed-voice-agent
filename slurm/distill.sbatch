@@ -2,9 +2,11 @@
 # Builds the router + filler fine-tuning set on one node (training/build_distill_set.py):
 #   1. RAG passages for LIMIT fine-tuning questions (CPU)
 #   2. 8B answers (one vLLM on one GPU)
-#   3. 70B answers, then labels and filler lines judged by the 70B (vLLM, TP=4)
-#   4. train.jsonl / val.jsonl in $DATA_DIR/distill
-#   LIMIT=4000 sbatch -A "$NERSC_ACCOUNT" slurm/distill.sbatch
+#   3. 70B answers (vLLM, TP=4)
+#   4. labels, filler lines and train.jsonl / val.jsonl: by default in slurm/distill_label_405b.sbatch,
+#      with the 405B as judge (it does not grade its own answers); JUDGE=large does it here with the 70B.
+#   j=$(LIMIT=4000 sbatch --parsable -A "$NERSC_ACCOUNT" slurm/distill.sbatch)
+#   sbatch -A "$NERSC_ACCOUNT" --dependency=afterok:$j slurm/distill_label_405b.sbatch
 # Every stage is resumable, so a job that hits the time limit can just be resubmitted.
 #SBATCH -J voiceagent-distill
 #SBATCH -C gpu
@@ -34,6 +36,7 @@ fi
 CUDA_VISIBLE_DEVICES=0 "$VLLM_ENV/bin/vllm" serve "$LLM_SMALL" --port 8001 --max-model-len 8192 \
   >"$LOGS/llm_small.log" 2>&1 &
 SMALL_PID=$!
+JUDGE=${JUDGE:-turbo}
 "$PY" -m voiceagent.health --url "http://$HOST:8001" --timeout 1200
 "${BUILD[@]}" answers --work-dir "$WORK" --tier small --url "http://$HOST:8001" --model "$LLM_SMALL"
 kill "$SMALL_PID"; wait "$SMALL_PID" 2>/dev/null || true
@@ -43,7 +46,13 @@ bash slurm/node2_llm.sh "$LOGS" &
 LARGE_PID=$!
 "$PY" -m voiceagent.health --url "http://$HOST:8100" --timeout 1800
 "${BUILD[@]}" answers --work-dir "$WORK" --tier large --url "http://$HOST:8100" --model "$LLM_LARGE"
-"${BUILD[@]}" label --work-dir "$WORK" --url "http://$HOST:8100" --model "$LLM_LARGE"
+if [ "$JUDGE" = large ]; then
+  "${BUILD[@]}" label --work-dir "$WORK" --url "http://$HOST:8100" --model "$LLM_LARGE"
+fi
 kill "$LARGE_PID" 2>/dev/null || true
 
-"${BUILD[@]}" assemble --work-dir "$WORK"
+if [ "$JUDGE" = large ]; then
+  "${BUILD[@]}" assemble --work-dir "$WORK"
+else
+  echo "answers done; labels come from slurm/distill_label_405b.sbatch"
+fi

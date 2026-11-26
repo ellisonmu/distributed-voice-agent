@@ -13,9 +13,13 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import hashlib
+import os
 import random
 from collections import Counter
 from pathlib import Path
+
+import httpx
 
 
 from voiceagent.analysis.common import load_run, measured_turns
@@ -44,14 +48,44 @@ FILLER_SYSTEM = (
 )
 
 
+# The 405B is served with --max-model-len 4096; 8,000 characters is about 2,000 tokens, which leaves
+# room for the rubric, question and answer. About 1 % of fine-tuning references are longer.
+MAX_REFERENCE_CHARS = 8000
+
+
+def hf_revision(model: str) -> str:
+    """The commit of the model snapshot in the local Hugging Face cache, which is what vLLM loaded."""
+    ref = Path(os.environ.get("HF_HOME", Path.home() / ".cache/huggingface")) / "hub" / \
+        f"models--{model.replace('/', '--')}" / "refs" / "main"
+    return ref.read_text().strip() if ref.exists() else "unknown"
+
+
+def judge_provenance(url: str, model: str) -> dict:
+    """Exactly which judge produced a set of verdicts, so the grading can be reproduced."""
+    try:
+        vllm = httpx.get(f"{url.rstrip('/')}/version", timeout=10).json().get("version", "unknown")
+    except (httpx.HTTPError, ValueError):
+        vllm = "unknown"
+    return {"judge_model": model, "judge_revision": hf_revision(model), "vllm_version": vllm,
+            "judge_prompt_sha256": hashlib.sha256(JUDGE_SYSTEM.encode()).hexdigest(), "temperature": 0.0,
+            "max_reference_chars": MAX_REFERENCE_CHARS}
+
+
 def turn_key(r: dict) -> str:
     return f"{r['run_id']}/{r['caller_id']}/{r['turn_idx']}"
 
 
 async def judge_answer(http, url, model, question: str, reference: str, answer: str) -> dict:
+    if len(reference) > MAX_REFERENCE_CHARS:  # a few MedQuAD references are long tables
+        reference = reference[:MAX_REFERENCE_CHARS] + " [reference truncated]"
     user = f"Question: {question}\n\nReference answer: {reference}\n\nAssistant's spoken answer: {answer}"
-    raw = await chat(http, url, model, [{"role": "system", "content": JUDGE_SYSTEM}, {"role": "user", "content": user}],
-                     max_tokens=40, json_mode=True)
+    try:
+        raw = await chat(http, url, model, [{"role": "system", "content": JUDGE_SYSTEM},
+                                            {"role": "user", "content": user}], max_tokens=40, json_mode=True)
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code != 400:  # 400: this one request was rejected (e.g. too long); skip it
+            raise
+        return {"verdict": None, "score": None, "unsafe": None, "raw": f"HTTP 400: {e.response.text[:200]}"}
     parsed = parse_json_object(raw) or {}
     verdict = str(parsed.get("verdict", "")).lower()
     if verdict not in VERDICTS:
