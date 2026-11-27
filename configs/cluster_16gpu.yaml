@@ -28,12 +28,6 @@ services:
     model: ${LLM_TURBO}
     urls: ["http://${NODE3}:8200"]
 
-# Placeholder guesses until calibration; replace with the output of
+# Fitted by E1 calibration (job 62051673, docs/e1-calibration.md):
 #   python -m voiceagent.analysis.calibrate logs/run-<id>/always_*.jsonl --out configs/latency_16gpu.json
-latency:
-  asr_small: {base_s: 0.15, per_inflight_s: 0.01}
-  asr_large: {base_s: 0.50, per_inflight_s: 0.03}
-  llm_small_first_sentence: {base_s: 0.30, per_inflight_s: 0.01}
-  llm_large_first_sentence: {base_s: 0.90, per_inflight_s: 0.03}
-  llm_turbo_first_sentence: {base_s: 1.60, per_inflight_s: 0.05}
-  tts: {base_s: 0.15, per_inflight_s: 0.02}
+latency: configs/latency_16gpu.json

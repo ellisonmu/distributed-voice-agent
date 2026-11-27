@@ -1,0 +1,44 @@
+{
+  "asr_small": {
+    "base_s": 0.10086358094122258,
+    "per_inflight_s": 0.02441104198805987,
+    "samples": 245,
+    "samples_used": 244,
+    "max_inflight_fitted": 1
+  },
+  "asr_large": {
+    "base_s": 0.22114632301963857,
+    "per_inflight_s": 0.07317221799166866,
+    "samples": 209,
+    "samples_used": 206,
+    "max_inflight_fitted": 1
+  },
+  "llm_small_first_sentence": {
+    "base_s": 0.3150785500649364,
+    "per_inflight_s": 0.024366333708167036,
+    "samples": 245,
+    "samples_used": 245,
+    "max_inflight_fitted": 4
+  },
+  "llm_large_first_sentence": {
+    "base_s": 0.5799174405517988,
+    "per_inflight_s": 0.023266128683462707,
+    "samples": 167,
+    "samples_used": 157,
+    "max_inflight_fitted": 4
+  },
+  "tts": {
+    "base_s": 0.16655061448691416,
+    "per_inflight_s": 0.05543624385027212,
+    "samples": 1542,
+    "samples_used": 1532,
+    "max_inflight_fitted": 4
+  },
+  "llm_turbo_first_sentence": {
+    "base_s": 1.6232934699413208,
+    "per_inflight_s": 0.4252801097172776,
+    "samples": 42,
+    "samples_used": 41,
+    "max_inflight_fitted": 2
+  }
+}
