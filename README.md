@@ -100,9 +100,10 @@ SWEEP_N="1 8" DURATION=60 sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch   # fi
 ```
 If the 405B misbehaves with TP=4 × PP=2, rerun `turbo_2node.sbatch` with `TURBO_TP=8 TURBO_PP=1`.
 
-### 4. Router dataset and fine-tune (needs: data; one node per job)
+### 4. Router dataset and fine-tune (needs: data)
 ```bash
-LIMIT=4000 sbatch -A $NERSC_ACCOUNT slurm/distill.sbatch   # -> $DATA_DIR/distill/{train,val}.jsonl
+j=$(LIMIT=4000 sbatch --parsable -A $NERSC_ACCOUNT slurm/distill.sbatch)          # answers, 1 node
+sbatch -A $NERSC_ACCOUNT --dependency=afterok:$j slurm/distill_label_405b.sbatch  # labels, 2 nodes -> $DATA_DIR/distill/{train,val}.jsonl
 STRATEGY=ddp  sbatch -A $NERSC_ACCOUNT slurm/train.sbatch  # -> $SCRATCH/router-ddp/
 STRATEGY=fsdp sbatch -A $NERSC_ACCOUNT slurm/train.sbatch  # -> $SCRATCH/router-fsdp/  (E5 training comparison)
 ```
@@ -681,7 +682,7 @@ script runs in four resumable stages, all writing to `--work-dir` (`slurm/distil
 |---|---|---|
 | `retrieve` | CPU | Samples `--limit` questions (default 4,000) from the fine-tuning split and attaches the top-k RAG passages, as the live system would |
 | `answers` | 8B, then 70B server | Each model answers every question with the same prompt and passages as in serving |
-| `label` | 70B server | The 70B judges both answers against the MedQuAD reference and labels the question (rules below). For escalated questions, it also writes a filler line, keeping one only if a second 70B check finds no medical claim in it (up to 3 tries) |
+| `label` | 405B server (2 nodes) | The 405B judges both answers against the MedQuAD reference and labels the question (rules below). For escalated questions, it also writes a filler line, keeping one only if a second check finds no medical claim in it (up to 3 tries). The judge's model, revision and prompt hash go to `label_meta.json`. The 405B replaced the 70B as judge so that no model grades its own answers ([why](docs/task3-router-dataset.md)) |
 | `assemble` | nothing | Writes `train.jsonl` / `val.jsonl` (5% val): each row is the router prompt plus a target output |
 
 | 8B answer | 70B answer | Label | Training target |
@@ -721,24 +722,22 @@ filler line that passes the check, and questions the judge couldn't grade, are d
   405B, which would need the 4-node job. We accept this because the 405B is the largest, most
   capable model we have, so sending the questions the 70B misses to it is the best available
   choice. We don't measure whether it actually answers them correctly.
-- **The labels may be lopsided.** MedQuAD questions are mostly templated ("What are the
-  symptoms of X?"), so the 8B with RAG may label most of them `ANSWER`. `assemble` prints the
-  label counts, so check them before training.
-- **The labels inherit the judge's errors.** The 70B also judges the system, and its agreement
-  with a human (Cohen's kappa on `handcheck.csv`) bounds how much to trust both.
+- **Label balance.** The full run gave `ANSWER` 45 %, `ESCALATE` 14 %, `EXPERT` 42 %, so no
+  rebalancing was needed. `ESCALATE` is the smallest class.
+- **The labels inherit the judge's errors.** A 100-question cross-check between the 70B and the
+  405B judges gave Cohen's kappa 0.74 on 8B answers and 0.48 on 70B answers. This is an AI
+  cross-check, not a human one, and both judges are Llama models
+  ([details](docs/task3-router-dataset.md)).
 
 ## Status
 
-Done (tested locally against mocks): orchestrator, three-tier router, filler v1 + generated
-filler path, turbo → 70B → hedge fallback chain, scheduler, replica routing, closed-loop load
-generator, playback stall measurement, summary, calibration, SNR estimator, data and RAG
-scripts, offline judge, distillation set builder, DDP/FSDP training with checkpoint/resume
-(2 CPU processes on a tiny model; DDP and FSDP give identical losses, and a killed and resumed
-run matches an uninterrupted one), plots, real ASR/TTS servers, all Slurm scripts.
+As of 2026-11-27. Tasks 1–3, E1 calibration and both Task 4 training runs are done on
+Perlmutter; E4 (job `62103919`) is queued. Write-ups: [Task 1](docs/task1-cluster-bringup.md),
+[Task 2 retrieval review](docs/task2-retrieval-review.md), [Task 3](docs/task3-router-dataset.md),
+[Task 4](docs/task4-router-finetune.md), [E1](docs/e1-calibration.md).
 
-Not yet run on Perlmutter: everything under `servers/` and `slurm/`, and training at 8B scale.
-Expect the first job to need fixes (module versions, ports, memory packing on node 1), and the
-first 2-node job to need work on Ray and cross-node NCCL over Slingshot.
+To check your setup before changing anything, run the local tests (no GPU needed; see
+[Run locally](#run-locally-no-gpu)). All of them should pass.
 
 ## Tasks
 
@@ -751,35 +750,37 @@ and writing that part of the report. Commands are in the numbered steps above.
 2 Data ──────┼─► 3 Router dataset ─► 4 Router fine-tune ─┘
 ```
 
-**1. Cluster bring-up -- Ellison Murray** (steps 1 and 3). Done when a short `run_16gpu.sbatch` finishes with
+**1. Cluster bring-up -- Ellison Murray** (steps 1 and 3; [write-up](docs/task1-cluster-bringup.md)). Done when a short `run_16gpu.sbatch` finishes with
 all three tiers answering.
 - [x] Perlmutter envs; model downloads (8B, 70B AWQ, 405B AWQ ~203 GiB)
 - [x] `smoke_1node.sbatch`: node 1 packing fits in memory, one caller completes a turn
 - [x] `turbo_2node.sbatch`: 405B serves with TP=4 × PP=2; NCCL uses Slingshot, not sockets
 - [x] `run_8gpu.sbatch`, then the first short `run_16gpu.sbatch`
 
-**2. Data and RAG — Thomas Wei** (step 2; [detailed plan](#task-2-data-and-rag)). Done when
+**2. Data and RAG — Thomas Wei** (step 2; [detailed plan](#task-2-data-and-rag); [retrieval review](docs/task2-retrieval-review.md)). Done when
 the reference splits, index and caller audio pass the documented checks and are shared.
 - [x] MedQuAD splits and integrity audit; record source revision and actual counts
-- [ ] MedlinePlus FAISS index and dev retrieval review
+- [x] MedlinePlus FAISS index and dev retrieval review (8,227-vector Genetics + metadata index is `rag_index/`)
 - [x] Noise selection, clean audio pilot, full caller audio and manifest checks
-- [ ] Reproducible artifact manifest and team handoff
+- [x] Reproducible artifact manifest and team handoff (archive checksum-verified and extracted on Perlmutter, 2026-11-18)
 
-**3. Router dataset** (step 4, `distill.sbatch`). Done when `train.jsonl` / `val.jsonl` exist
+**3. Router dataset -- Ellison Murray** (step 4; [write-up](docs/task3-router-dataset.md)). Done when `train.jsonl` / `val.jsonl` exist
 with usable label counts.
-- [ ] Run it; if `ANSWER` dominates, rebalance in `assemble` (subsample, or raise `--limit`)
-- [ ] Spot-check 20 generated filler lines for medical claims
+- [x] Run it (3,771 train / 198 val; `ANSWER` 45 %, `ESCALATE` 14 %, `EXPERT` 42 %, so no rebalancing)
+- [x] Spot-check 20 generated filler lines for medical claims (all pass)
+- [x] Second-judge check: 405B vs. 70B judge on 100 labels (kappa 0.74 / 0.48)
 
-**4. Router fine-tune** (step 4, `train.sbatch`). Done when the adapter is served in a 16-GPU run.
-- [ ] DDP and FSDP runs on the same data (the E5 training comparison: memory, tokens/s)
+**4. Router fine-tune -- Ellison Murray** (step 4; [write-up](docs/task4-router-finetune.md)). Done when the adapter is served in a 16-GPU run.
+- [x] DDP and FSDP runs on the same data (DDP 7,678 tokens/s, 18.2 GB; FSDP 2,723 tokens/s, 9.6 GB; same loss)
+- [ ] Adapter served in a 16-GPU run (E4, job `62103919`, queued)
 - [ ] Routing accuracy on `val.jsonl`: fine-tuned vs. the base 8B with the prompted router
       (still to build: a short script that sends each val prompt and compares the first word)
 
 **5. System evaluation** (steps 5 and 6). Done when every figure in the report exists.
-- [ ] E1 calibration and fitting the latency model; WER by noise level per Whisper size
-      (`summarize --asr-out`) to set the ASR switch threshold from real runs
-- [ ] E4 main sweep, then E2, E3, E5, E6
-- [ ] Judge every run; hand-check 50 rows (kappa); figures
+- [x] E1 calibration and fitting the latency model; WER by noise level per Whisper size
+      (`summarize --asr-out`) to set the ASR switch threshold from real runs ([write-up](docs/e1-calibration.md))
+- [ ] E4 main sweep (job `62103919`, queued), then E2, E3, E5, E6
+- [ ] Judge every run; second-judge check with the 405B (kappa, as in Task 3); figures
 - [ ] E5 "small LLM 1 vs. 2 replicas" still needs a config with fewer `llm_small` URLs
 
 **6. Demo and report.**
