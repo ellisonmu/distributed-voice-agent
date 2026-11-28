@@ -55,6 +55,9 @@ def test_only_the_target_is_learned(tiny):
     learned = [t for t, lab in zip(ex["input_ids"], ex["labels"]) if lab != IGNORE]
     assert tok.decode(learned).split() == "ANSWER Asthma is a lung condition . <eos>".split()
     assert encode_example(tok, msgs, "ANSWER Asthma", max_len=5) is None
+    ex = encode_example(tok, msgs, "EXPERT : Let me look into that .", max_len=64, loss_on="decision")
+    learned = [t for t, lab in zip(ex["input_ids"], ex["labels"]) if lab != IGNORE]
+    assert tok.decode(learned).split() == ["EXPERT"]
     batch = collate([ex, {"input_ids": [1, 2], "labels": [IGNORE, 2]}], pad_id=1)
     assert batch["input_ids"].shape == batch["labels"].shape == batch["attention_mask"].shape
     assert batch["attention_mask"][1].sum() == 2
@@ -132,3 +135,10 @@ def test_killed_run_resumes_with_the_same_math(tiny, trained, tmp_path, strategy
     assert set(a) == set(b) and all(torch.allclose(a[k], b[k], atol=1e-6) for k in a)
     again = _train(d, tmp_path, strategy, port, "--ckpt-every", "1")
     assert again.returncode == 0 and "already finished" in again.stdout
+
+
+def test_decision_only_loss_trains(tiny, tmp_path):
+    d, _ = tiny
+    proc = _train(d, tmp_path / "dec", "ddp", 29623, "--loss-on", "decision")
+    assert proc.returncode == 0, proc.stderr[-3000:]
+    assert json.loads((tmp_path / "dec" / "summary.json").read_text())["loss_on"] == "decision"

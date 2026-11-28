@@ -195,6 +195,8 @@ def main() -> None:
     p.add_argument("--lora-alpha", type=int, default=32)
     p.add_argument("--log-every", type=int, default=10)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--loss-on", choices=["target", "decision"], default="target",
+                   help="decision: learn only the leading ANSWER/ESCALATE/EXPERT word, not the filler or answer")
     p.add_argument("--ckpt-every", type=int, default=50, help="checkpoint every this many optimizer steps (0 = never)")
     p.add_argument("--fail-after-step", type=int, default=0, help=argparse.SUPPRESS)  # tests: simulate a killed job
     args = p.parse_args()
@@ -208,12 +210,12 @@ def main() -> None:
 
     tokenizer = AutoTokenizer.from_pretrained(args.model)
     pad_id = tokenizer.pad_token_id if tokenizer.pad_token_id is not None else tokenizer.eos_token_id
-    train, dropped = load_examples(str(args.data_dir / "train.jsonl"), tokenizer, args.max_len)
-    val, _ = load_examples(str(args.data_dir / "val.jsonl"), tokenizer, args.max_len)
+    train, dropped = load_examples(str(args.data_dir / "train.jsonl"), tokenizer, args.max_len, args.loss_on)
+    val, _ = load_examples(str(args.data_dir / "val.jsonl"), tokenizer, args.max_len, args.loss_on)
     if rank == 0:
         args.out.mkdir(parents=True, exist_ok=True)
         print(f"{len(train)} train / {len(val)} val examples ({dropped} longer than {args.max_len} tokens dropped); "
-              f"strategy={args.strategy} world={world}", flush=True)
+              f"strategy={args.strategy} world={world} loss_on={args.loss_on}", flush=True)
 
     model = build_model(args, device)
     params = [q for q in model.parameters() if q.requires_grad]
@@ -307,7 +309,7 @@ def main() -> None:
     if rank == 0:
         metrics.close()
         rates = [json.loads(r)["tokens_per_s"] for r in metrics_path.read_text().splitlines()]  # includes pre-resume rows
-        summary = {"strategy": args.strategy, "world_size": world, "steps": step, "train_examples": len(train),
+        summary = {"strategy": args.strategy, "loss_on": args.loss_on, "world_size": world, "steps": step, "train_examples": len(train),
                    "val_loss": vloss, "mean_tokens_per_s": sum(rates) / len(rates) if rates else None,
                    "peak_mem_gb": peak_memory_gb(device) if device.type == "cuda" else None}
         (args.out / "summary.json").write_text(json.dumps(summary, indent=2))
