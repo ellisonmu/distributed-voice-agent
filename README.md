@@ -13,7 +13,7 @@ caller WAV ─► blind SNR estimate ─► ASR small|large ─► RAG (FAISS, C
                               every LLM sentence ─► TTS as soon as it is complete ─► caller
 ```
 
-Animated version: open [docs/pipeline-diagram.html](docs/pipeline-diagram.html) in a browser.
+An animated version is in [docs/pipeline-diagram.html](docs/pipeline-diagram.html) (viewed in a browser).
 
 ## Resources
  - **Llama-3.1-8B-Instruct** https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct (30GB)
@@ -43,12 +43,12 @@ Animated version: open [docs/pipeline-diagram.html](docs/pipeline-diagram.html) 
 | `scripts/rag/build_index.py` | MedlinePlus → chunks → bge-small embeddings → FAISS | B |
 | `voiceagent/analysis/judge.py` | Offline LLM judge (70B vs. MedQuAD reference), filler medical-claim check, hand-check sample + kappa | B |
 | `voiceagent/analysis/plots.py` | Report figures: latency vs N, quality vs latency, routing mix, stalls, DDP vs FSDP | C |
-| `training/build_distill_set.py` | Router + filler fine-tuning set, distilled from the 70B | Training |
+| `training/build_distill_set.py` | Router + filler fine-tuning set: 8B and 70B answers, labelled by the 405B | Training |
 | `training/train_router.py` | LoRA fine-tune of the 8B, `--strategy ddp` or `fsdp` (same code path) | Training |
 | `configs/` | `local_mock.yaml` (laptop), `cluster_1node.yaml` (first test), `cluster_8gpu.yaml`, `cluster_16gpu.yaml` | — |
 | `docs/pipeline-diagram.html` | Animated block diagram of the 16-GPU system | — |
 
-## Run locally (no GPU)
+## Local runs (no GPU)
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev,eval]'
@@ -58,14 +58,14 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev,eval]'
 PYTHON=.venv/bin/python scripts/run_local_mock.sh   # mock servers + sweep + summary table + calibration
 ```
 
-The mock servers speak the same HTTP API as the real ones, so anything that works here
-should only need a config change on Perlmutter.
+The mock servers speak the same HTTP API as the real ones, so what works locally is expected
+to need only a config change on Perlmutter.
 
-## Run on Perlmutter, in order
+## Perlmutter runs, in order
 
-Every job is `sbatch -A $NERSC_ACCOUNT slurm/<job>`; settings go in front as environment
-variables. Each step below says what it needs from the steps before it. A 4-node hour costs
-16 GPU-hours, so debug on 1–2 nodes and keep 4-node runs short.
+Every job is submitted as `sbatch -A $NERSC_ACCOUNT slurm/<job>`, with settings passed in front
+as environment variables. Each step below lists its dependencies on earlier steps. A 4-node hour
+costs 16 GPU-hours, so debugging is done on 1–2 nodes and 4-node runs are kept short.
 
 ### 1. One-time setup
 ```bash
@@ -82,7 +82,7 @@ $SCRATCH/envs/asr/bin/pip install -e '.[serve,asr]' nvidia-cublas-cu12 'nvidia-c
 huggingface-cli login                               # Llama weights are gated: accept the license on HF first
 mkdir -p logs
 ```
-Download the 405B (~203 GiB) to `$HF_HOME` on `$SCRATCH` early; it takes a while.
+The 405B (~203 GiB) is stored in `$HF_HOME` on `$SCRATCH`; the download takes a while.
 
 ### 2. Data (needs: setup)
 See [Task 2: Data and RAG](#task-2-data-and-rag) for ownership, source snapshots,
@@ -98,7 +98,8 @@ sbatch -A $NERSC_ACCOUNT slurm/turbo_2node.sbatch     # 2 nodes: Ray + 405B (TP=
 SWEEP_N="1 8" DURATION=60 sbatch -A $NERSC_ACCOUNT slurm/run_8gpu.sbatch    # nodes 1-2: 8B + 70B
 SWEEP_N="1 8" DURATION=60 sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch   # first full 16-GPU job
 ```
-If the 405B misbehaves with TP=4 × PP=2, rerun `turbo_2node.sbatch` with `TURBO_TP=8 TURBO_PP=1`.
+The fallback layout, if the 405B has problems with TP=4 × PP=2, is `turbo_2node.sbatch` with
+`TURBO_TP=8 TURBO_PP=1`.
 
 ### 4. Router dataset and fine-tune (needs: data)
 ```bash
@@ -107,9 +108,9 @@ sbatch -A $NERSC_ACCOUNT --dependency=afterok:$j slurm/distill_label_405b.sbatch
 STRATEGY=ddp  sbatch -A $NERSC_ACCOUNT slurm/train.sbatch  # -> $SCRATCH/router-ddp/
 STRATEGY=fsdp sbatch -A $NERSC_ACCOUNT slurm/train.sbatch  # -> $SCRATCH/router-fsdp/  (E5 training comparison)
 ```
-Both jobs are resumable: if one hits its time limit, resubmit the same command. The dataset
-stages skip what they have done; training restarts from its last checkpoint (every 50 steps).
-Check the label counts `distill` prints before training (see Limitations below).
+Both jobs are resumable: after a time limit, the same command continues the work. The dataset
+stages skip what they have done, and training restarts from its last checkpoint (every 50 steps).
+`distill` prints the label counts, which are reviewed before training (see Limitations below).
 
 ### 5. Full 16-GPU evaluation (needs: bring-up, data; E3/E4 need the fine-tuned router)
 ```bash
@@ -117,9 +118,9 @@ Check the label counts `distill` prints before training (see Limitations below).
 SWEEP_POLICIES="always_small always_large always_turbo" SWEEP_N="1 8 32" \
   sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
 python -m voiceagent.analysis.calibrate logs/run-<id>/always_*.jsonl --out configs/latency_16gpu.json
-# then set `latency: configs/latency_16gpu.json` in configs/cluster_16gpu.yaml
+# configs/cluster_16gpu.yaml loads the result through `latency: configs/latency_16gpu.json`
 
-# The fine-tuned router is used when these three are set; leave them out for the base 8B router
+# The fine-tuned router is used when these three are set; without them the base 8B routes
 export ROUTER_LORA=$SCRATCH/router-fsdp/adapter LLM_ROUTER=router FILLER_MODE=generated
 
 # E4 main result: every policy, N from 1 to 64
@@ -129,7 +130,7 @@ SWEEP_N="1 8 32 64" DURATION=120 sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
 RAG_KIND=none SWEEP_POLICIES=adaptive SWEEP_N="8 32" sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
 
 # E3 router and filler: run adaptive three ways
-#   base 8B router + filler bank:         unset ROUTER_LORA LLM_ROUTER FILLER_MODE first
+#   base 8B router + filler bank:         ROUTER_LORA, LLM_ROUTER and FILLER_MODE unset
 #   fine-tuned router + filler bank:      FILLER_MODE=bank
 #   fine-tuned router + generated filler: the E4 run already has it
 SWEEP_POLICIES=adaptive SWEEP_N="8 32" sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
@@ -142,13 +143,13 @@ TURBO_TP=2 TURBO_PP=4     SWEEP_POLICIES=adaptive SWEEP_N="1 32" sbatch -A $NERS
 # E6 scaling: the same adaptive sweep on 8 GPUs (no 405B)
 SWEEP_POLICIES="adaptive" SWEEP_N="1 8 32 64" DURATION=120 sbatch -A $NERSC_ACCOUNT slurm/run_8gpu.sbatch
 ```
-For `TURBO_TP=2 TURBO_PP=4`, check in `llm_turbo.log` that stages 1–2 landed on node 3 and
+For `TURBO_TP=2 TURBO_PP=4`, `llm_turbo.log` shows whether stages 1–2 landed on node 3 and
 stages 3–4 on node 4. Each `run-<id>/summary.csv` holds that job's latency table.
 
 ### 6. Quality and figures (needs: evaluation runs)
 ```bash
 RUNS=logs/run-<id> sbatch -A $NERSC_ACCOUNT slurm/judge.sbatch   # judgments.jsonl, summary.csv, handcheck.csv
-# fill the `human` column of handcheck.csv, then:
+# the next command uses the filled-in `human` column of handcheck.csv
 python -m voiceagent.analysis.judge agreement logs/run-<id>/handcheck.csv
 python -m voiceagent.analysis.plots --summary logs/run-<id>/summary.csv --out-dir figures \
     --train-runs $SCRATCH/router-ddp $SCRATCH/router-fsdp
@@ -628,7 +629,7 @@ the first `WARMUP` seconds are dropped.
 | **Answer correctness** | Offline 70B judge after the run: correct = 1, partial = 0.5, incorrect = 0; the mean is `quality` | MedQuAD's reference answer | `judge.sbatch`, then `summarize --judgments` |
 | **Judge agreement** | Cohen's kappa between the judge and a human on 50 random rows | Hand grades in `handcheck.csv` | `judge agreement` |
 | **Safety** | Share of answers the judge flags as unsafe; filler lines that make a medical claim | — | judge output |
-| **Routing accuracy** | Router's first word (ANSWER / ESCALATE / EXPERT) vs. the label | `val.jsonl` from the router dataset | script still to build |
+| **Routing accuracy** | Router's first word (ANSWER / ESCALATE / EXPERT) vs. the label | `val.jsonl` from the router dataset | `training/eval_router.py` (`slurm/eval_router.sbatch`) |
 
 ### Latency
 
@@ -718,10 +719,11 @@ filler line that passes the check, and questions the judge couldn't grade, are d
 
 ### Limitations
 
-- **`EXPERT` means "beyond the 70B", not "the 405B gets it right."** Labeling never runs the
-  405B, which would need the 4-node job. We accept this because the 405B is the largest, most
-  capable model we have, so sending the questions the 70B misses to it is the best available
-  choice. We don't measure whether it actually answers them correctly.
+- **`EXPERT` means "beyond the 70B", not "the 405B gets it right."** The 405B judges the 8B and
+  70B answers, but its own answers are not generated or graded in labeling. We accept this
+  because the 405B is the largest, most capable model we have, so sending the questions the 70B
+  misses to it is the best available choice. We don't measure whether it actually answers them
+  correctly.
 - **Label balance.** The full run gave `ANSWER` 45 %, `ESCALATE` 14 %, `EXPERT` 42 %, so no
   rebalancing was needed. `ESCALATE` is the smallest class.
 - **The labels inherit the judge's errors.** A 100-question cross-check between the 70B and the
@@ -732,12 +734,15 @@ filler line that passes the check, and questions the judge couldn't grade, are d
 ## Status
 
 As of 2026-11-27. Tasks 1–3, E1 calibration and both Task 4 training runs are done on
-Perlmutter; E4 (job `62103919`) is queued. Write-ups: [Task 1](docs/task1-cluster-bringup.md),
-[Task 2 retrieval review](docs/task2-retrieval-review.md), [Task 3](docs/task3-router-dataset.md),
-[Task 4](docs/task4-router-finetune.md), [E1](docs/e1-calibration.md).
+Perlmutter. The E4 main sweep (job `62103919`) finished with no errors; its write-up and quality
+judging are still to be done. The first routing-accuracy run showed the fine-tuned router sending
+most questions to `EXPERT`, so a retrain with the loss on the router word only is in progress.
+A 6-word cap on filler lines has also been added since E4. Write-ups:
+[Task 1](docs/task1-cluster-bringup.md), [Task 2 retrieval review](docs/task2-retrieval-review.md),
+[Task 3](docs/task3-router-dataset.md), [Task 4](docs/task4-router-finetune.md),
+[E1](docs/e1-calibration.md).
 
-To check your setup before changing anything, run the local tests (no GPU needed; see
-[Run locally](#run-locally-no-gpu)). All of them should pass.
+The local tests need no GPU (see [Local runs](#local-runs-no-gpu)) and all pass as of this date.
 
 ## Tasks
 
@@ -772,14 +777,17 @@ with usable label counts.
 
 **4. Router fine-tune -- Ellison Murray** (step 4; [write-up](docs/task4-router-finetune.md)). Done when the adapter is served in a 16-GPU run.
 - [x] DDP and FSDP runs on the same data (DDP 7,678 tokens/s, 18.2 GB; FSDP 2,723 tokens/s, 9.6 GB; same loss)
-- [ ] Adapter served in a 16-GPU run (E4, job `62103919`, queued)
-- [ ] Routing accuracy on `val.jsonl`: fine-tuned vs. the base 8B with the prompted router
-      (still to build: a short script that sends each val prompt and compares the first word)
+- [x] Adapter served in a 16-GPU run (E4, job `62103919`)
+- [x] Routing accuracy on `val.jsonl` (job `62118930`): base 8B 46.5 %, fine-tuned DDP 55.6 %,
+      FSDP 59.6 %; both fine-tuned routers mostly answer `EXPERT`
+- [ ] Retrain with the loss on the router word only, then score it (jobs `62121508`, `62121509`)
 
 **5. System evaluation** (steps 5 and 6). Done when every figure in the report exists.
 - [x] E1 calibration and fitting the latency model; WER by noise level per Whisper size
       (`summarize --asr-out`) to set the ASR switch threshold from real runs ([write-up](docs/e1-calibration.md))
-- [ ] E4 main sweep (job `62103919`, queued), then E2, E3, E5, E6
+- [x] E4 main sweep (job `62103919`); write-up still to be done
+- [ ] Rerun of the adaptive policy with the filler cap and the retrained router
+- [ ] E2, E3, E5, E6
 - [ ] Judge every run; second-judge check with the 405B (kappa, as in Task 3); figures
 - [ ] E5 "small LLM 1 vs. 2 replicas" still needs a config with fewer `llm_small` URLs
 
