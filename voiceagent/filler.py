@@ -4,36 +4,38 @@ import random
 
 from voiceagent.audio.wav import wav_duration
 
-# v1 baseline. None of these may contain medical information.
+# None of these may contain medical information. Kept to six words or fewer: the answer waits for
+# the filler to finish playing, so a long line delays it (E4: 12-word generated lines cost ~5 s).
 FILLER_LINES = [
-    "Good question, let me pull up the details on that.",
-    "Let me look into that for you, one moment.",
-    "Okay, give me a second to check on that.",
-    "That's worth getting right, let me take a closer look.",
-    "Sure, let me find the most accurate information for you.",
-    "One moment while I look that up.",
-    "Let me check the details so I give you a good answer.",
-    "Thanks for asking, I'm pulling that up now.",
-    "Hang on just a second, I'm checking on that.",
-    "Let me make sure I have the right information for you.",
+    "One moment, let me check.",
+    "Let me look that up.",
+    "Okay, give me a second.",
+    "Let me check on that.",
+    "One moment please.",
     "Good question. Give me a moment.",
-    "I want to be careful with that one, let me check.",
-    "Let me take a look at that for you.",
-    "Just a moment, I'm finding the details.",
     "Okay, let me dig into that.",
-    "Bear with me a second while I check.",
-    "Let me get you a proper answer on that.",
-    "I'm looking that up right now.",
-    "Give me a second to find the right information.",
-    "Let me double check that for you.",
+    "I'm looking that up now.",
+    "Just a moment.",
+    "Let me double check that.",
+    "Bear with me a second.",
+    "Let me find that for you.",
 ]
+
+
+def word_count(text: str) -> int:
+    return len(text.split())
+
+
+def clean_generated(text: str) -> str:
+    """The router writes 'EXPERT: <sentence>'; drop the separator left after the token."""
+    return text.strip().lstrip(":-").strip()
 
 
 class FillerBank:
     """Holding lines rendered once at startup, so playing one costs no TTS time per turn."""
 
-    def __init__(self, lines: list[str] = FILLER_LINES, seed: int = 0):
-        self.lines = lines
+    def __init__(self, lines: list[str] = FILLER_LINES, seed: int = 0, max_words: int | None = None):
+        self.lines = [x for x in lines if max_words is None or word_count(x) <= max_words] or lines
         self.durations: dict[str, float] = {}
         self.rng = random.Random(seed)
 

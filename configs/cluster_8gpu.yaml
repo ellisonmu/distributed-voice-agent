@@ -6,6 +6,7 @@ deadline_s: 1.0
 max_wait_s: 4.0
 asr_snr_threshold_db: 10.0   # set from E1: WER vs. estimated SNR
 filler_mode: ${FILLER_MODE}  # bank, or generated once the fine-tuned router is served
+filler_max_words: 6  # longer filler delays the answer: it waits for the filler to finish playing
 max_tokens: 200
 request_timeout_s: 60
 

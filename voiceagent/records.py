@@ -33,6 +33,7 @@ class TurnRecord:
     router_raw: str = ""
     transcript: str = ""
     filler_text: str = ""
+    filler_source: str = ""  # generated | bank (a generated line over filler_max_words falls back to the bank)
     answer: str = ""
     t_start: float | None = None
     t_asr_done: float | None = None

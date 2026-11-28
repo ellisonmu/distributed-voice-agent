@@ -25,6 +25,7 @@ class Config:
     max_wait_s: float
     asr_snr_threshold_db: float
     filler_mode: str
+    filler_max_words: int
     max_tokens: int
     request_timeout_s: float
     rag: dict
@@ -73,6 +74,7 @@ def load_config(path: str | Path) -> Config:
         max_wait_s=float(raw.get("max_wait_s", 4.0)),
         asr_snr_threshold_db=float(raw.get("asr_snr_threshold_db", 10.0)),
         filler_mode=raw.get("filler_mode", "bank"),
+        filler_max_words=int(raw.get("filler_max_words", 6)),
         max_tokens=int(raw.get("max_tokens", 200)),
         request_timeout_s=float(raw.get("request_timeout_s", 60.0)),
         rag=raw["rag"],

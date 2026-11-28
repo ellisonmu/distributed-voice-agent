@@ -8,7 +8,7 @@ import httpx
 from voiceagent.audio.snr import estimate_snr_from_wav
 from voiceagent.clients import ASRClient, LLMClient, Pool, TTSClient
 from voiceagent.config import Config
-from voiceagent.filler import FillerBank
+from voiceagent.filler import FillerBank, clean_generated, word_count
 from voiceagent.player import STALL_THRESHOLD_S, Player
 from voiceagent.prompts import HEDGE, ROUTER, ROUTER_GENERATED_FILLER, build_messages
 from voiceagent.rag import Passage
@@ -44,7 +44,7 @@ class Orchestrator:
             self.llm["turbo"] = LLMClient(self.pools["llm_turbo"], cfg.llm_turbo.model, http)
         self.tts = TTSClient(self.pools["tts"], http)
         self.scheduler = Scheduler(cfg, LatencyModel(cfg.latency), self.pools)
-        self.filler = FillerBank()
+        self.filler = FillerBank(max_words=cfg.filler_max_words)
 
     async def start(self) -> None:
         await self.filler.prerender(self.tts)
@@ -154,12 +154,13 @@ class Orchestrator:
                         break
                 else:
                     found = splitter.flush()
-            if found:
-                rec.filler_text = found[0]
-                player.say(found[0], "filler")
+            line = clean_generated(found[0]) if found else ""
+            if line and word_count(line) <= self.cfg.filler_max_words:
+                rec.filler_text, rec.filler_source = line, "generated"
+                player.say(line, "filler")
                 return
         line, duration = self.filler.pick()
-        rec.filler_text = line
+        rec.filler_text, rec.filler_source = line, "bank"
         player.play_prerendered(line, duration)
 
     async def _tier_to_queue(self, tier: str, messages: list[dict], out: asyncio.Queue, rec: TurnRecord) -> None:

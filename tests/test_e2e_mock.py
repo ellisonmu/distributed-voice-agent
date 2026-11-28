@@ -9,6 +9,8 @@ import pytest
 import uvicorn
 import yaml
 
+from voiceagent.filler import FILLER_LINES, FillerBank, clean_generated
+
 from servers.mock import make_app
 from voiceagent import loadgen
 from voiceagent.analysis.calibrate import fit
@@ -23,9 +25,10 @@ SERVERS = {  # port: (role, base_s, per_inflight_s, tokens_per_s)
 }
 
 
-def write_config(tmp_path, filler_mode="bank", max_wait_s=4.0, turbo=True, turbo_base_s=1.4):
+def write_config(tmp_path, filler_mode="bank", max_wait_s=4.0, turbo=True, turbo_base_s=1.4, filler_max_words=6):
     cfg = yaml.safe_load((ROOT / "configs/local_mock.yaml").read_text())
     cfg["filler_mode"] = filler_mode
+    cfg["filler_max_words"] = filler_max_words
     cfg["max_wait_s"] = max_wait_s
     cfg["latency"]["llm_turbo_first_sentence"]["base_s"] = turbo_base_s
     cfg["services"] = {
@@ -36,7 +39,7 @@ def write_config(tmp_path, filler_mode="bank", max_wait_s=4.0, turbo=True, turbo
     }
     if turbo:
         cfg["services"]["llm_turbo"] = {"model": "t", "urls": ["http://127.0.0.1:9541"]}
-    path = tmp_path / f"cfg_{filler_mode}_{max_wait_s}_{turbo}_{turbo_base_s}.yaml"
+    path = tmp_path / f"cfg_{filler_mode}_{max_wait_s}_{turbo}_{turbo_base_s}_{filler_max_words}.yaml"
     path.write_text(yaml.safe_dump(cfg))
     return path
 
@@ -131,8 +134,23 @@ def test_adaptive_answers_with_small_when_not_escalated(tmp_path, eval_set):
 
 
 def test_generated_filler(tmp_path, eval_set):
-    _, records = run(tmp_path, eval_set, "adaptive", filler_mode="generated")
+    _, records = run(tmp_path, eval_set, "adaptive", filler_mode="generated", filler_max_words=12)
     assert all(r["filler_text"] == "Let me look into that for you, one moment." for r in records)
+    assert all(r["filler_source"] == "generated" for r in records)
+
+
+def test_long_generated_filler_falls_back_to_short_bank_line(tmp_path, eval_set):
+    # The mock's generated line has 9 words; over the 6-word cap it is replaced by a bank line.
+    _, records = run(tmp_path, eval_set, "adaptive", filler_mode="generated")
+    for r in records:
+        assert r["filler_source"] == "bank" and r["filler_text"] in FILLER_LINES
+        assert len(r["filler_text"].split()) <= 6
+
+
+def test_filler_helpers():
+    assert clean_generated(": I'm checking on that. ") == "I'm checking on that."
+    assert all(len(x.split()) <= 6 for x in FillerBank(max_words=6).lines)
+    assert FillerBank(["a b c d e f g h"], max_words=6).lines == ["a b c d e f g h"]  # never empty
 
 
 def test_no_filler_ablation_and_hedge_fallback(tmp_path, eval_set):
