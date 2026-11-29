@@ -1,0 +1,36 @@
+# E5 variant of cluster_16gpu.yaml: the scheduler sends every 8B request to one replica, so the
+# 8B gets one GPU instead of three. Everything else is identical.
+# 16-GPU layout on Perlmutter (4 nodes). Nodes 1-2 as in cluster_8gpu.yaml, plus:
+#   Nodes 3-4: turbo LLM (Llama 3.1 405B, AWQ 4-bit, ~203 GiB), TP=4 inside each node, PP=2 across
+#   the two nodes over Slingshot, on a Ray cluster spanning both. Served from node 3.
+deadline_s: 1.0
+max_wait_s: 4.0
+asr_snr_threshold_db: 10.0
+filler_mode: bank  # fixed short lines; generated filler delayed answers in E4 and could name conditions
+filler_max_words: 6  # longer filler delays the answer: it waits for the filler to finish playing
+max_tokens: 200
+request_timeout_s: 90
+
+rag:
+  kind: ${RAG_KIND}  # faiss, or none for the RAG-off run (E2)
+  index_dir: ${DATA_DIR}/rag_index
+  k: 3
+
+services:
+  asr_small: ["http://${NODE1}:9001", "http://${NODE1}:9003"]
+  asr_large: ["http://${NODE1}:9002", "http://${NODE1}:9004"]
+  tts: ["http://${NODE1}:9011", "http://${NODE1}:9012", "http://${NODE1}:9013"]
+  llm_small:
+    model: ${LLM_SMALL}
+    router_model: ${LLM_ROUTER}
+    urls: ["http://${NODE1}:8001"]  # E5: one replica instead of three
+  llm_large:
+    model: ${LLM_LARGE}
+    urls: ["http://${NODE2}:8100"]
+  llm_turbo:
+    model: ${LLM_TURBO}
+    urls: ["http://${NODE3}:8200"]
+
+# Fitted by E1 calibration (job 62051673, docs/e1-calibration.md):
+#   python -m voiceagent.analysis.calibrate logs/run-<id>/always_*.jsonl --out configs/latency_16gpu.json
+latency: configs/latency_16gpu.json
