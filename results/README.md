@@ -2,8 +2,10 @@
 
 One `summary.csv` per Perlmutter run (`voiceagent.analysis.summarize`), named by experiment and
 Slurm job ID. Runs are 120 s per caller count with the bank filler unless noted. The `judged`,
-`quality`, `unsafe` and `filler_claims` columns are empty until the runs are graded by the 405B
-judge (`slurm/judge_405b.sbatch`); the files are replaced then.
+`quality`, `unsafe` and `filler_claims` columns come from the 405B judge (job 62204366,
+`slurm/judge_405b.sbatch`). A 70B second judge regraded 50 turns per tier (job 62204367): kappa 0.64
+overall (8B answers 0.75, 70B 0.49, 405B 0.68); the 405B scores 0.08 higher than the 70B on every
+tier, including its own, so it is uniformly more lenient rather than lenient on its own answers.
 
 | File | Experiment | Setup |
 |---|---|---|
