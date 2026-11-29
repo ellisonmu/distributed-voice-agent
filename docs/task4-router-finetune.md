@@ -1,8 +1,9 @@
 # Task 4: Router fine-tune
 
-**Owner:** Ellison Murray. **Status:** both training runs done 2026-11-27 (jobs `62098508` DDP,
-`62098510` FSDP). Routing accuracy on `val.jsonl` and serving in a 16-GPU run (E4, job
-`62103919`) are still to do.
+**Owner:** Ellison Murray. **Status:** done 2026-11-28. Training runs 2026-11-27 (jobs `62098508`
+DDP, `62098510` FSDP); routing accuracy (job `62118930`); retrain with the loss on the decision
+token (job `62121508`), scored by job `62121509`. The first FSDP adapter was served in E4 (job
+`62103919`), the retrained one in E3, E5 and E6.
 
 **Done when:** the adapter is served in a 16-GPU run, and routing accuracy on `val.jsonl` is
 reported for the fine-tuned and the base 8B.
@@ -46,6 +47,38 @@ differed.
 Loss by step (both runs): 10: 0.457, 20: 0.293, 30: 0.26, 40: 0.25, 50: 0.247, 60: 0.25,
 70: 0.224, 80: 0.227, 90: 0.223, 100: 0.225, 110: 0.221, 118: 0.211.
 
+## Routing accuracy
+
+`training/eval_router.py` sends each `val.jsonl` prompt (198 questions) to the served model at
+temperature 0 and reads the first word the same way the live pipeline does. Labels come from the
+405B judge (Task 3).
+
+| Router | Accuracy | 8B vs. send up | Macro F1 | Predicted ANSWER / ESCALATE / EXPERT |
+|---|---|---|---|---|
+| Base 8B, prompt only | 46.5 % | 60.6 % | 0.30 | 160 / 35 / 0 (3 unparsed) |
+| DDP adapter | 55.6 % | 62.6 % | 0.35 | 26 / 0 / 172 |
+| FSDP adapter | 59.6 % | 66.7 % | 0.39 | 36 / 0 / 162 |
+| FSDP adapter, loss on the decision token only | **74.7 %** | 79.8 % | 0.52 | 100 / 0 / 98 |
+
+Label counts: ANSWER 92, ESCALATE 15, EXPERT 91. "8B vs. send up" scores only whether the
+question stays on the 8B. Rows 1–3 are from job `62118930`, row 4 from `62121509`, which also
+rescored the FSDP adapter at 60.6 % (one question differs between the two runs).
+
+- **The first adapters learned to say EXPERT.** The loss covered the whole target (router word,
+  filler line and answer), so the single router token was a small part of what was trained. Both
+  predicted EXPERT for about two-thirds of ANSWER questions (FSDP: 61 of 92).
+- **Training on the decision token only fixed most of that.** With the loss masked to the router
+  word (`train_router.py --loss-on decision`, same data, seed and settings), ANSWER recall is 83 %
+  (76 of 92) and EXPERT recall 79 % (72 of 91). Its val loss (0.324) is over one token and is not
+  comparable with the earlier 0.18.
+- **No router ever predicts ESCALATE correctly.** It is the rarest label (15 of 198, 8 %). The
+  scheduler treats EXPERT and ESCALATE alike up to the tier choice and sends EXPERT to the 70B
+  when the 405B is busy, so in practice this costs little.
+- **The base 8B never says EXPERT.** Prompted alone, it keeps 81 % of questions for itself.
+
+Limitation: the decision-loss variant was chosen after seeing the first adapters' results on the
+same `val.jsonl`, so its 74.7 % is optimistic. There is no separate test split.
+
 ## Where the numbers are
 
 - Perlmutter: `$SCRATCH/router-{ddp,fsdp}/` (`summary.json`, `metrics.jsonl`, `adapter/`).
@@ -58,4 +91,7 @@ Loss by step (both runs): 10: 0.457, 20: 0.293, 30: 0.26, 40: 0.25, 50: 0.247, 6
 ```bash
 STRATEGY=ddp  sbatch -A $NERSC_ACCOUNT slurm/train.sbatch
 STRATEGY=fsdp sbatch -A $NERSC_ACCOUNT slurm/train.sbatch
+STRATEGY=fsdp OUT=$SCRATCH/router-fsdp-decision TRAIN_ARGS="--loss-on decision" sbatch -A $NERSC_ACCOUNT slurm/train.sbatch
+sbatch -A $NERSC_ACCOUNT slurm/eval_router.sbatch
+LORAS="router_dec=$SCRATCH/router-fsdp-decision/adapter" sbatch -A $NERSC_ACCOUNT slurm/eval_router.sbatch
 ```

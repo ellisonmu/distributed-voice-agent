@@ -20,3 +20,7 @@ tier, including its own, so it is uniformly more lenient rather than lenient on 
 
 E5 with the 405B at TP=8 across two nodes (job 62192067) failed during CUDA graph capture of the
 cross-node all-reduce and has no results.
+
+`stalls.csv` splits each run's stalls into the silence after the filler line and gaps inside the
+answer (`voiceagent/analysis/stalls.py`). Comparison figures: `python -m voiceagent.analysis.compare
+--results results --out-dir figures`.

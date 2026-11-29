@@ -28,6 +28,9 @@ MARKERS = ["o", "s", "^", "D", "v"]
 LABELS = {"always_small": "Always 8B", "always_large": "Always 70B", "always_turbo": "Always turbo",
           "adaptive": "Adaptive", "adaptive_no_filler": "Adaptive, no filler"}
 INK, MUTED, GRID, SURFACE = "#1f1f1e", "#6b6a64", "#e4e3de", "#fcfcfb"
+# Rows with fewer turns than this (the N = 1 runs have 2-6) are too noisy to plot.
+MIN_TURNS = 10
+SECONDS_TICKS = [0.5, 1, 2, 5, 10, 20, 40]
 
 
 def _num(v: str):
@@ -69,17 +72,23 @@ def _by_policy(rows: list[dict]) -> dict[str, list[dict]]:
     return out
 
 
-def _line(ax, policy: str, xs, ys, end_label: bool = True) -> None:
+def _line(ax, policy: str, xs, ys) -> None:
+    # Five series: identity comes from the legend plus a distinct marker per policy; end-of-line
+    # labels collided where lines end close together.
     i = POLICY_ORDER.index(policy)
     pts = [(x, y) for x, y in zip(xs, ys) if x is not None and y is not None]
     if not pts:
         return
     ax.plot(*zip(*pts), color=SERIES[i], linewidth=2, marker=MARKERS[i], markersize=7,
             markeredgecolor=SURFACE, markeredgewidth=1.5, label=LABELS[policy])
-    if end_label:
-        x, y = pts[-1]
-        ax.annotate(LABELS[policy], (x, y), xytext=(6, 0), textcoords="offset points", va="center",
-                    fontsize=8.5, color=INK)
+
+
+def _seconds_axis(ax, top: float) -> None:
+    ax.set_yscale("log")
+    ticks = [t for t in SECONDS_TICKS if t <= top * 1.5]
+    ax.set_yticks(ticks)
+    ax.set_yticklabels([f"{t:g}" for t in ticks])
+    ax.minorticks_off()
 
 
 def _n_axis(ax, ns) -> None:
@@ -104,9 +113,9 @@ def latency_vs_n(rows, out: Path, deadline: float) -> None:
         for p, runs in groups.items():
             _line(ax, p, [r["n"] for r in runs], [r[key] for r in runs])
         _deadline(ax, deadline)
-        _style(ax, "concurrent callers (N)", "seconds")
+        _style(ax, "concurrent callers (N)", "seconds (log scale)")
         _n_axis(ax, ns)
-        ax.set_ylim(bottom=0)
+        _seconds_axis(ax, max(r[key] or 0 for r in rows))
         ax.set_title(title, loc="left", fontsize=11, color=INK)
     axes[0].legend(frameon=False, fontsize=8.5, loc="upper left")
     fig.tight_layout()
@@ -128,8 +137,14 @@ def quality_vs_latency(rows, out: Path, deadline: float) -> bool:
     ax.axvline(deadline, color=MUTED, linewidth=1.2, linestyle=(0, (4, 3)))
     ax.annotate(f"{deadline:g} s deadline", (deadline, 0.98), xycoords=("data", "axes fraction"),
                 xytext=(4, 0), textcoords="offset points", fontsize=8.5, color=MUTED, va="top")
-    _style(ax, "p95 time to first audio (s)", "judged answer quality (0–1)")
-    ax.set_xlim(left=0)
+    _style(ax, "p95 time to first audio (s, log scale)", "judged answer quality (0–1)")
+    ax.set_xscale("log")
+    top = max(r["ttfa_p95"] for runs in groups.values() for r in runs)
+    ticks = [t for t in SECONDS_TICKS if t <= top * 1.5]
+    ax.set_xticks(ticks)
+    ax.set_xticklabels([f"{t:g}" for t in ticks])
+    ax.minorticks_off()
+    ax.set_ylim(0, 1)
     ax.set_title("Answer quality vs. latency, one point per N", loc="left", fontsize=11, color=INK)
     ax.legend(frameon=False, fontsize=8.5, loc="lower right")
     fig.tight_layout()
@@ -179,7 +194,7 @@ def stalls(rows, out: Path) -> bool:
     _n_axis(ax, sorted({r["n"] for r in rows}))
     ax.set_ylim(0, 1)
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
-    ax.set_title("Turns with an audible gap (> 150 ms) mid-answer", loc="left", fontsize=11, color=INK)
+    ax.set_title("Turns with a silence over 150 ms between clips", loc="left", fontsize=11, color=INK)
     ax.legend(frameon=False, fontsize=8.5, loc="upper left")
     fig.tight_layout()
     fig.savefig(out, dpi=200)
@@ -225,7 +240,7 @@ def main() -> None:
     a.out_dir.mkdir(parents=True, exist_ok=True)
     made = []
     if a.summary:
-        rows = load_summary(a.summary)
+        rows = [r for r in load_summary(a.summary) if (r.get("turns") or 0) >= MIN_TURNS]
         latency_vs_n(rows, a.out_dir / "latency_vs_n.png", a.deadline)
         made.append("latency_vs_n.png")
         for name, fn in (("quality_vs_latency.png", lambda o: quality_vs_latency(rows, o, a.deadline)),

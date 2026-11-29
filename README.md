@@ -737,15 +737,18 @@ filler line that passes the check, and questions the judge couldn't grade, are d
 
 ## Status
 
-As of 2026-11-27. Tasks 1–3, E1 calibration and both Task 4 training runs are done on
-Perlmutter. The E4 main sweep (job `62103919`) finished with no errors; its write-up and quality
-judging are still to be done. The first routing-accuracy run showed the fine-tuned router sending
-most questions to `EXPERT`. Retraining with the loss on the router word only raised accuracy
-from 60.6 % to 74.7 %. Since E4, generated filler has been dropped in favor of a small fixed set
-of short lines. Write-ups:
+As of 2026-11-29. Tasks 1–4 and experiments E1–E6 have run on Perlmutter. Every run's answers
+were graded by the 405B judge (job `62204366`), and a 70B second judge regraded 50 turns per tier
+(job `62204367`; kappa 0.64 overall). Each run's summary table is in [`results/`](results/).
+Retraining the router with the loss on the router word only raised routing accuracy from 60.6 % to
+74.7 %. Replacing generated filler with 12 fixed short lines cut the median time to the first
+answer sentence at 64 callers from 6.3 s to 1.9 s. The 405B at TP=8 across two nodes failed to
+start and was not retried. Write-ups:
 [Task 1](docs/task1-cluster-bringup.md), [Task 2 retrieval review](docs/task2-retrieval-review.md),
 [Task 3](docs/task3-router-dataset.md), [Task 4](docs/task4-router-finetune.md),
-[E1](docs/e1-calibration.md).
+[E1](docs/e1-calibration.md), [E3](docs/e3-router-filler.md), [E4](docs/e4-policies.md),
+[E5](docs/e5-parallelism.md), [E6](docs/e6-scaling.md). The E2 write-up and the demo are still to
+be done.
 
 The local tests need no GPU (see [Local runs](#local-runs-no-gpu)) and all pass as of this date.
 
@@ -791,11 +794,18 @@ with usable label counts.
 **5. System evaluation** (steps 5 and 6). Done when every figure in the report exists.
 - [x] E1 calibration and fitting the latency model; WER by noise level per Whisper size
       (`summarize --asr-out`) to set the ASR switch threshold from real runs ([write-up](docs/e1-calibration.md))
-- [x] E4 main sweep (job `62103919`); write-up still to be done
-- [ ] Rerun of the adaptive policy with the fixed filler lines and the retrained router
-- [ ] E2, E3, E5, E6
-- [ ] Judge every run; second-judge check with the 405B (kappa, as in Task 3); figures
-- [ ] E5 "small LLM 1 vs. 2 replicas" still needs a config with fewer `llm_small` URLs
+- [x] E4 main sweep (job `62103919`; [write-up](docs/e4-policies.md))
+- [x] Rerun of the adaptive policy with the fixed filler lines and the retrained router, and with
+      the base router (E3, jobs `62192063`, `62192064`; [write-up](docs/e3-router-filler.md))
+- [x] E5 layouts: 70B TP=2, 405B TP=2 × PP=4, one 8B replica (jobs `62192066`, `62192068`,
+      `62192888`); 405B TP=8 across nodes failed (job `62192067`) ([write-up](docs/e5-parallelism.md))
+- [x] E6 on 8 GPUs (job `62192065`; [write-up](docs/e6-scaling.md))
+- [x] E2 RAG off (job `62192070`); write-up still to be done
+- [x] Judge every run with the 405B (job `62204366`); 70B second judge on 150 turns, kappa 0.64
+      (job `62204367`)
+- [x] Stall split: silence after the filler vs. gaps inside the answer (`voiceagent/analysis/stalls.py`)
+- [x] Figures: E4 with `voiceagent/analysis/plots.py`; E3, E5, E6 with `voiceagent/analysis/compare.py`
+      (from `results/`, written to `figures/`)
 
 **6. Demo and report.**
 - [ ] Demo: the four calls from `docs/pipeline-diagram.html` (easy → 8B; medium → filler + 70B;

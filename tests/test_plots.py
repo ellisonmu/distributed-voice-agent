@@ -30,3 +30,16 @@ def test_all_figures_render(tmp_path):
     assert plots.stalls(rows, tmp_path / "d.png")
     assert plots.training([str(run)], tmp_path / "e.png")
     assert all((tmp_path / f"{c}.png").stat().st_size > 10_000 for c in "abcde")
+
+
+def test_comparison_figures_render_from_results(tmp_path):
+    from pathlib import Path
+
+    from voiceagent.analysis import compare
+
+    results = Path(__file__).resolve().parent.parent / "results"
+    compare.e3(results, tmp_path / "e3.png", 1.0)
+    assert compare.e3_stall_split(results, tmp_path / "e3s.png")
+    compare.e5(results, tmp_path / "e5.png")
+    compare.e6(results, tmp_path / "e6.png", 1.0)
+    assert all((tmp_path / f"{c}.png").stat().st_size > 10_000 for c in ("e3", "e3s", "e5", "e6"))
