@@ -198,3 +198,12 @@ def test_ttsa_waits_for_filler_playback(tmp_path, eval_set, monkeypatch):
         assert rec["ttsa"] == pytest.approx(
             rec["t_first_answer_audio"] - rec["t_start"]
         )
+
+
+@pytest.mark.parametrize("pieces", [["ANSWER. Yes, it is."], ["ANSWER", ".", " Yes, it is."]])
+def test_router_head_drops_punctuation_after_the_word(pieces):
+    from voiceagent.text import RouterHead
+
+    head = RouterHead()
+    assert "".join(head.feed(p) for p in pieces) == "Yes, it is."
+    assert head.decision == "ANSWER"

@@ -107,6 +107,8 @@ j=$(LIMIT=4000 sbatch --parsable -A $NERSC_ACCOUNT slurm/distill.sbatch)        
 sbatch -A $NERSC_ACCOUNT --dependency=afterok:$j slurm/distill_label_405b.sbatch  # labels, 2 nodes -> $DATA_DIR/distill/{train,val}.jsonl
 STRATEGY=ddp  sbatch -A $NERSC_ACCOUNT slurm/train.sbatch  # -> $SCRATCH/router-ddp/
 STRATEGY=fsdp sbatch -A $NERSC_ACCOUNT slurm/train.sbatch  # -> $SCRATCH/router-fsdp/  (E5 training comparison)
+# the served router: loss on the router word only
+STRATEGY=fsdp OUT=$SCRATCH/router-fsdp-decision TRAIN_ARGS="--loss-on decision" sbatch -A $NERSC_ACCOUNT slurm/train.sbatch
 ```
 Both jobs are resumable: after a time limit, the same command continues the work. The dataset
 stages skip what they have done, and training restarts from its last checkpoint (every 50 steps).
@@ -120,8 +122,8 @@ SWEEP_POLICIES="always_small always_large always_turbo" SWEEP_N="1 8 32" \
 python -m voiceagent.analysis.calibrate logs/run-<id>/always_*.jsonl --out configs/latency_16gpu.json
 # configs/cluster_16gpu.yaml loads the result through `latency: configs/latency_16gpu.json`
 
-# The fine-tuned router is used when these three are set; without them the base 8B routes
-export ROUTER_LORA=$SCRATCH/router-fsdp/adapter LLM_ROUTER=router FILLER_MODE=generated
+# The fine-tuned router is used when these two are set; without them the base 8B routes
+export ROUTER_LORA=$SCRATCH/router-fsdp-decision/adapter LLM_ROUTER=router
 
 # E4 main result: every policy, N from 1 to 64
 SWEEP_N="1 8 32 64" DURATION=120 sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
@@ -129,10 +131,10 @@ SWEEP_N="1 8 32 64" DURATION=120 sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
 # E2 RAG off (compare with the adaptive rows of E4)
 RAG_KIND=none SWEEP_POLICIES=adaptive SWEEP_N="8 32" sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
 
-# E3 router and filler: run adaptive three ways
-#   base 8B router + filler bank:         ROUTER_LORA, LLM_ROUTER and FILLER_MODE unset
-#   fine-tuned router + filler bank:      FILLER_MODE=bank
-#   fine-tuned router + generated filler: the E4 run already has it
+# E3 router and filler
+#   base 8B router:      ROUTER_LORA and LLM_ROUTER unset
+#   fine-tuned router:   the adaptive rerun with the two variables above
+#   generated filler:    dropped after E4 (it delayed answers); fillers now come from a fixed set
 SWEEP_POLICIES=adaptive SWEEP_N="8 32" sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
 
 # E5 parallelism layouts (each compared with the default E4 run)
@@ -670,8 +672,10 @@ and validation against estimated SNR are still needed to choose the switching th
 ## How the router is trained
 
 The 8B decides each turn's tier from the first word it writes: `ANSWER` (it answers itself),
-`ESCALATE` (the 70B answers) or `EXPERT` (the 405B answers). With `FILLER_MODE=generated`, it
-also says a filler line after the escalation word. A LoRA fine-tune of the 8B teaches both.
+`ESCALATE` (the 70B answers) or `EXPERT` (the 405B answers). A LoRA fine-tune of the 8B teaches
+this choice. The dataset targets also carry a filler line after the escalation word. The first
+runs learned the whole target; the served router learns only the first word (`--loss-on
+decision`), and the filler comes from a small fixed set.
 
 ### The dataset: `training/build_distill_set.py`
 
@@ -736,8 +740,9 @@ filler line that passes the check, and questions the judge couldn't grade, are d
 As of 2026-11-27. Tasks 1–3, E1 calibration and both Task 4 training runs are done on
 Perlmutter. The E4 main sweep (job `62103919`) finished with no errors; its write-up and quality
 judging are still to be done. The first routing-accuracy run showed the fine-tuned router sending
-most questions to `EXPERT`, so a retrain with the loss on the router word only is in progress.
-A 6-word cap on filler lines has also been added since E4. Write-ups:
+most questions to `EXPERT`. Retraining with the loss on the router word only raised accuracy
+from 60.6 % to 74.7 %. Since E4, generated filler has been dropped in favor of a small fixed set
+of short lines. Write-ups:
 [Task 1](docs/task1-cluster-bringup.md), [Task 2 retrieval review](docs/task2-retrieval-review.md),
 [Task 3](docs/task3-router-dataset.md), [Task 4](docs/task4-router-finetune.md),
 [E1](docs/e1-calibration.md).
@@ -780,13 +785,14 @@ with usable label counts.
 - [x] Adapter served in a 16-GPU run (E4, job `62103919`)
 - [x] Routing accuracy on `val.jsonl` (job `62118930`): base 8B 46.5 %, fine-tuned DDP 55.6 %,
       FSDP 59.6 %; both fine-tuned routers mostly answer `EXPERT`
-- [ ] Retrain with the loss on the router word only, then score it (jobs `62121508`, `62121509`)
+- [x] Retrain with the loss on the router word only (job `62121508`), scored by job `62121509`:
+      74.7 % accuracy, but it never predicts `ESCALATE`
 
 **5. System evaluation** (steps 5 and 6). Done when every figure in the report exists.
 - [x] E1 calibration and fitting the latency model; WER by noise level per Whisper size
       (`summarize --asr-out`) to set the ASR switch threshold from real runs ([write-up](docs/e1-calibration.md))
 - [x] E4 main sweep (job `62103919`); write-up still to be done
-- [ ] Rerun of the adaptive policy with the filler cap and the retrained router
+- [ ] Rerun of the adaptive policy with the fixed filler lines and the retrained router
 - [ ] E2, E3, E5, E6
 - [ ] Judge every run; second-judge check with the 405B (kappa, as in Task 3); figures
 - [ ] E5 "small LLM 1 vs. 2 replicas" still needs a config with fewer `llm_small` URLs

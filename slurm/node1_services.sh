@@ -5,7 +5,7 @@
 #   GPU1..3:   one small LLM + one Kokoro TTS each. Every turn hits the small LLM (it routes),
 #              so it gets the GPUs ASR doesn't need.
 # With ROUTER_LORA set (an adapter dir from training/train_router.py), vLLM also serves the
-# fine-tuned router under the name "router"; set LLM_ROUTER=router and FILLER_MODE=generated.
+# fine-tuned router under the name "router"; set LLM_ROUTER=router.
 set -euo pipefail
 RUN_DIR=$1
 source slurm/env.sh

@@ -58,6 +58,6 @@ class RouterHead:
                     return ""
                 self.decision, delta = "UNKNOWN", s
         if self._leading:
-            delta = delta.lstrip(" :-\n\t")
+            delta = delta.lstrip(" :-.\n\t")
             self._leading = not delta
         return delta

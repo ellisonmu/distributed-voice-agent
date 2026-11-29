@@ -5,9 +5,8 @@ export VLLM_ENV=$SCRATCH/envs/vllm                   # separate venv: pip instal
 export HF_HOME=$SCRATCH/hf                           # model weights cache; run `huggingface-cli login` once
 export DATA_DIR=$SCRATCH/voiceagent-data             # medquad/, eval/, rag_index/
 export LLM_SMALL=meta-llama/Llama-3.1-8B-Instruct
-# After fine-tuning, submit with ROUTER_LORA=<adapter dir> LLM_ROUTER=router FILLER_MODE=generated
+# After fine-tuning, submit with ROUTER_LORA=<adapter dir> LLM_ROUTER=router
 export LLM_ROUTER=${LLM_ROUTER:-$LLM_SMALL}
-export FILLER_MODE=${FILLER_MODE:-bank}
 export RAG_KIND=${RAG_KIND:-faiss}   # RAG_KIND=none turns retrieval off (E2)
 export LLM_LARGE=casperhansen/llama-3.3-70b-instruct-awq   # any 4-bit AWQ/GPTQ Llama 3.3 70B; check it fits TP=4
 export LLM_TURBO=hugging-quants/Meta-Llama-3.1-405B-Instruct-AWQ-INT4  # ~203 GiB: too big for one node's 160 GB.

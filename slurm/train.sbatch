@@ -26,4 +26,4 @@ OUT=${OUT:-$SCRATCH/router-$STRATEGY}
 # shellcheck disable=SC2086
 "$VOICEAGENT_ENV/bin/torchrun" --standalone --nproc_per_node=4 training/train_router.py \
   --strategy "$STRATEGY" --model "$LLM_SMALL" --data-dir "$DATA_DIR/distill" --out "$OUT" ${TRAIN_ARGS:-}
-echo "adapter: $OUT/adapter  (serve it with ROUTER_LORA=$OUT/adapter LLM_ROUTER=router FILLER_MODE=generated)"
+echo "adapter: $OUT/adapter  (serve it with ROUTER_LORA=$OUT/adapter LLM_ROUTER=router)"
