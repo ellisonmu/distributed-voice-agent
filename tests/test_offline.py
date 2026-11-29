@@ -101,3 +101,23 @@ def test_distill_pipeline(tmp_path):
         assert "ANSWER, ESCALATE or EXPERT" in r["messages"][0]["content"]  # same router prompt as serving
         if r["label"] != "ANSWER":
             assert r["target"].split(": ", 1)[1] in ("Let me look into that for you.", "One moment while I check on that.")
+
+
+def test_judge_records_provenance_and_crosscheck_reports_per_tier(tmp_path):
+    run_dir = tmp_path / "run-1"
+    run_dir.mkdir()
+    run, evals = write_run(run_dir)
+    out = run_dir / "judgments.jsonl"
+    asyncio.run(with_llm(judge.grade([str(run)], str(evals), URL, "judge", out, concurrency=4)))
+    meta = json.loads((run_dir / "judgments.meta.json").read_text())
+    assert meta["judge_model"] == "judge" and len(meta["judge_prompt_sha256"]) == 64
+    with pytest.raises(SystemExit):  # a different judge must not append to the same file
+        asyncio.run(with_llm(judge.grade([str(run)], str(evals), URL, "other", out, concurrency=4)))
+
+    cc = tmp_path / "crosscheck.jsonl"
+    asyncio.run(with_llm(judge.crosscheck([str(run_dir)], "judgments.jsonl", str(evals), URL, "second", cc,
+                                          n_per_tier=5, seed=0, concurrency=4)))
+    rows = read_jsonl(cc)
+    assert len(rows) == 5 and all(r["key"].startswith("run-1/") and r["llm_model"] == "small" for r in rows)
+    report = json.loads(cc.with_suffix(".report.json").read_text())
+    assert set(report) == {"all", "small"} and report["all"]["n"] == 5
