@@ -1,4 +1,4 @@
-"""E7: where does the 405B beat the 70B? An offline, paired comparison (no load test).
+"""E8: where does the 405B beat the 70B? An offline, paired comparison (no load test).
 
 E4 showed the 405B and the 70B scoring the same on the same questions (0.675 vs. 0.663 on 126
 shared questions). The hypothesis tested here: retrieval puts the answer in front of both models,

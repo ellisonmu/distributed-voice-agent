@@ -31,6 +31,7 @@ srun --overlap -N1 -n1 -w "$NODE4" --gpus-per-node=4 bash slurm/turbo_ray.sh wor
 "$PY" -m voiceagent.health --url "$URL" --timeout 3000
 for R in $RUNS; do
   echo "== $R"
+  ls "$R"/*_n*.jsonl >/dev/null 2>&1 || { echo "skipping $R: no sweep files"; continue; }
   "$PY" -m voiceagent.analysis.judge grade "$R"/*_n*.jsonl --eval "$DATA_DIR/eval/eval.jsonl" \
     --url "$URL" --model "$LLM_TURBO" --out "$R/judgments.jsonl"
   "$PY" -m voiceagent.analysis.summarize "$R"/*_n*.jsonl --judgments "$R/judgments.jsonl" --out "$R/summary.csv"

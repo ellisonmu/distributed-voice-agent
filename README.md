@@ -73,15 +73,20 @@ cp slurm/env.example.sh slurm/env.sh                # set account, paths, model 
 module load python
 # Python 3.12, not the module's default 3.13: Kokoro (TTS) doesn't support 3.13 yet
 conda create -y -p $SCRATCH/envs/voiceagent python=3.12
-$SCRATCH/envs/voiceagent/bin/pip install -e '.[serve,asr,tts,rag,eval,train,plots]'
-conda create -y -p $SCRATCH/envs/vllm python=3.12
-$SCRATCH/envs/vllm/bin/pip install vllm ray            # ray: the 405B spans two nodes
+$SCRATCH/envs/voiceagent/bin/pip install -r requirements.txt
+$SCRATCH/envs/voiceagent/bin/pip install --no-deps -e .
+conda create -y -p $SCRATCH/envs/vllm python=3.13
+$SCRATCH/envs/vllm/bin/pip install -r requirements-vllm.txt   # vLLM + Ray (the 405B spans two nodes)
 # Whisper servers get their own env: faster-whisper needs CUDA 12 cuBLAS/cuDNN, PyTorch above brings CUDA 13
 conda create -y -p $SCRATCH/envs/asr python=3.12
-$SCRATCH/envs/asr/bin/pip install -e '.[serve,asr]' nvidia-cublas-cu12 'nvidia-cudnn-cu12==9.*'
+$SCRATCH/envs/asr/bin/pip install -r requirements-asr.txt
+$SCRATCH/envs/asr/bin/pip install --no-deps -e .
 huggingface-cli login                               # Llama weights are gated: accept the license on HF first
 mkdir -p logs
 ```
+The three `requirements*.txt` files pin the exact versions behind the reported runs. `pyproject.toml`
+keeps the unpinned dependencies for laptop installs.
+
 The 405B (~203 GiB) is stored in `$HF_HOME` on `$SCRATCH`; the download takes a while.
 
 ### 2. Data (needs: setup)
