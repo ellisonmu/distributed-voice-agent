@@ -133,7 +133,7 @@ export ROUTER_LORA=$SCRATCH/router-fsdp-decision/adapter LLM_ROUTER=router
 # E4 main result: every policy, N from 1 to 64
 SWEEP_N="1 8 32 64" DURATION=120 sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
 
-# E2 RAG off (compare with the adaptive rows of E4)
+# E2 RAG off: compare with RAG-on job 62192063 at N=8 and 32 (docs/e2-rag.md)
 RAG_KIND=none SWEEP_POLICIES=adaptive SWEEP_N="8 32" sbatch -A $NERSC_ACCOUNT slurm/run_16gpu.sbatch
 
 # E3 router and filler
@@ -751,9 +751,11 @@ answer sentence at 64 callers from 6.3 s to 1.9 s. The 405B at TP=8 across two n
 start and was not retried. Write-ups:
 [Task 1](docs/task1-cluster-bringup.md), [Task 2 retrieval review](docs/task2-retrieval-review.md),
 [Task 3](docs/task3-router-dataset.md), [Task 4](docs/task4-router-finetune.md),
-[E1](docs/e1-calibration.md), [E3](docs/e3-router-filler.md), [E4](docs/e4-policies.md),
-[E5](docs/e5-parallelism.md), [E6](docs/e6-scaling.md). The E2 write-up and the demo are still to
-be done.
+[E1](docs/e1-calibration.md), [E2](docs/e2-rag.md), [E3](docs/e3-router-filler.md),
+[E4](docs/e4-policies.md), [E5](docs/e5-parallelism.md), [E6](docs/e6-scaling.md).
+The E2 analysis was completed on 2026-11-30 using the confirmed RAG-on baseline;
+[data/RAG and E2 slide content](docs/e2-rag-slides.md) is ready for the team deck.
+The demo, final report and assembled slides remain pending.
 
 The local tests need no GPU (see [Local runs](#local-runs-no-gpu)) and all pass as of this date.
 
@@ -805,7 +807,8 @@ with usable label counts.
 - [x] E5 layouts: 70B TP=2, 405B TP=2 × PP=4, one 8B replica (jobs `62192066`, `62192068`,
       `62192888`); 405B TP=8 across nodes failed (job `62192067`) ([write-up](docs/e5-parallelism.md))
 - [x] E6 on 8 GPUs (job `62192065`; [write-up](docs/e6-scaling.md))
-- [x] E2 RAG off (job `62192070`); write-up still to be done
+- [x] E2 RAG off (job `62192070`), compared with RAG-on job `62192063` at N=8 and 32
+      ([write-up](docs/e2-rag.md), Thomas Wei)
 - [x] Judge every run with the 405B (job `62204366`); 70B second judge on 150 turns, kappa 0.64
       (job `62204367`)
 - [x] Stall split: silence after the filler vs. gaps inside the answer (`voiceagent/analysis/stalls.py`)
