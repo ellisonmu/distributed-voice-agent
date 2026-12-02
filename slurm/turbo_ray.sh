@@ -21,6 +21,7 @@ if [ "${TURBO_NCCL_SOCKET:-0}" != 1 ] && [ -d "$NERSC_NCCL/plugin/lib" ]; then
 fi
 RAY=$VLLM_ENV/bin/ray
 PORT=6379
+HEAD=${TURBO_HEAD:-$NODE3}   # E7: replica B's head is node 7, so the sweep sets TURBO_HEAD per replica
 TP=${TURBO_TP:-4}
 PP=${TURBO_PP:-2}
 
@@ -43,9 +44,9 @@ if [ "$ROLE" = head ]; then
     --gpu-memory-utilization 0.90 --max-model-len 4096 >"$RUN_DIR/llm_turbo.log" 2>&1
 else
   for _ in $(seq 1 60); do
-    "$RAY" start --address="$NODE3:$PORT" --num-gpus=4 --block >>"$RUN_DIR/ray_worker.log" 2>&1 && exit 0
+    "$RAY" start --address="$HEAD:$PORT" --num-gpus=4 --block >>"$RUN_DIR/ray_worker.log" 2>&1 && exit 0
     sleep 5
   done
-  echo "could not join the Ray head on $NODE3" >&2
+  echo "could not join the Ray head on $HEAD" >&2
   exit 1
 fi
