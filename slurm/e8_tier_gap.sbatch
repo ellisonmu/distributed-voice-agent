@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# E7: paired 70B vs. 405B comparison with and without RAG, offline (voiceagent/analysis/tier_gap.py).
+# E8: paired 70B vs. 405B comparison with and without RAG, offline (voiceagent/analysis/tier_gap.py).
 # Node 1 serves the 70B (TP=4); nodes 2-3 serve the 405B (TP=4 x PP=2) as in turbo_2node.sbatch.
 # Both models answer the same questions in both conditions, then each model judges every answer.
-#   sbatch -A "$NERSC_ACCOUNT" slurm/e7_tier_gap.sbatch            # N=400 by default
-# Writes $WORK (default logs/e7-<job>): questions, answers_*, judgments_*, report.json. Resumable:
-#   WORK=logs/e7-<job> sbatch -A "$NERSC_ACCOUNT" slurm/e7_tier_gap.sbatch
-#SBATCH -J voiceagent-e7
+#   sbatch -A "$NERSC_ACCOUNT" slurm/e8_tier_gap.sbatch            # N=400 by default
+# Writes $WORK (default logs/e8-<job>): questions, answers_*, judgments_*, report.json. Resumable:
+#   WORK=logs/e8-<job> sbatch -A "$NERSC_ACCOUNT" slurm/e8_tier_gap.sbatch
+# (The first two jobs, 62254624 and 62270677, ran when this was numbered E7, so their folders are logs/e7-*.)
+# Another 70B against the same 405B answers: LARGE_MODEL picks the 70B (judge "70b" is then that
+# model); REUSE copies the questions, the 405B's answers and the 405B judge's grades of them.
+#   LARGE_MODEL=hugging-quants/Meta-Llama-3.1-70B-Instruct-AWQ-INT4 REUSE=logs/e7-62254624 \
+#     sbatch -A "$NERSC_ACCOUNT" slurm/e8_tier_gap.sbatch
+#SBATCH -J voiceagent-e8
 #SBATCH -C gpu
 #SBATCH -q regular
 #SBATCH -N 3
@@ -20,9 +25,14 @@ source slurm/env.sh
 source slurm/job_env.sh
 mapfile -t NODES < <(scontrol show hostnames "$SLURM_JOB_NODELIST")
 export NODE2=${NODES[0]} NODE3=${NODES[1]} NODE4=${NODES[2]}
-WORK=${WORK:-logs/e7-$SLURM_JOB_ID}
+WORK=${WORK:-logs/e8-$SLURM_JOB_ID}
 LOG_DIR=$WORK/server-logs-$SLURM_JOB_ID
 mkdir -p "$LOG_DIR"
+if [ -n "${REUSE:-}" ] && [ ! -e "$WORK/questions.jsonl" ]; then
+  cp "$REUSE"/questions.jsonl "$REUSE"/sample_meta.json "$REUSE"/answers_turbo_*.jsonl "$REUSE"/judgments_405b.meta.json "$WORK"/
+  grep '"key": "turbo/' "$REUSE/judgments_405b.jsonl" > "$WORK/judgments_405b.jsonl"
+  echo "reused $REUSE: $(wc -l < "$WORK/judgments_405b.jsonl") 405B-judge grades of 405B answers"
+fi
 PY=$VOICEAGENT_ENV/bin/python
 LARGE=http://$NODE2:8100
 TURBO=http://$NODE3:8200

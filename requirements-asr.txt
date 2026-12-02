@@ -1,0 +1,43 @@
+# Whisper servers: Python 3.12, Linux x86_64. Separate because faster-whisper needs CUDA 12 cuBLAS/cuDNN.
+# Exact versions from the Perlmutter environment behind the reported runs (pip freeze, 2026-11-30).
+# Then install this repo without touching the pins: pip install --no-deps -e .
+# On a laptop use pip install -e '.[dev,eval]' instead; these pins include Linux CUDA packages.
+annotated-doc==0.0.6
+annotated-types==0.8.0
+anyio==4.16.0
+av==19.0.2
+certifi==2026.10.23
+click==8.5.1
+ctranslate2==4.9.0
+fastapi==0.163.2
+faster-whisper==1.2.1
+filelock==4.2.12
+flatbuffers==25.12.19
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.0
+httpcore==1.0.9
+httpcore2==2.16.2
+httpx==0.28.1
+httpx2==2.16.2
+huggingface_hub==2.4.0
+idna==3.20
+numpy==2.5.5
+nvidia-cublas-cu12==12.9.3.13
+nvidia-cuda-nvrtc-cu12==12.9.86
+nvidia-cudnn-cu12==9.28.1.4
+onnxruntime==1.32.0
+opentelemetry-api==1.45.2
+packaging==26.3
+protobuf==7.36.2
+pydantic==2.14.3
+pydantic_core==2.50.4
+PyYAML==6.0.3
+scipy==1.18.1
+starlette==1.10.0
+tokenizers==0.23.3
+tqdm==4.70.1
+truststore==0.10.5
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.54.0

@@ -16,3 +16,6 @@ export ASR_ENV=${ASR_ENV:-$SCRATCH/envs/asr}
 # Load models from the downloaded copies in $HF_HOME instead of asking Hugging Face; several
 # servers starting at once otherwise get rate-limited (HTTP 429). Set HF_HUB_OFFLINE=0 to download.
 export HF_HUB_OFFLINE=${HF_HUB_OFFLINE:-1}
+# Serve a different 70B than env.sh's, e.g. LARGE_MODEL=hugging-quants/Meta-Llama-3.1-70B-Instruct-AWQ-INT4
+# (slurm/rerun_llama31.sh). Applies to every job, including the vLLM server and the clients.
+export LLM_LARGE=${LARGE_MODEL:-$LLM_LARGE}

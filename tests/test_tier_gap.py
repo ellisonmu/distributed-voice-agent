@@ -1,4 +1,4 @@
-"""E7's paired 70B vs. 405B pipeline, run end to end against the mock OpenAI-compatible server."""
+"""E8's paired 70B vs. 405B pipeline, run end to end against the mock OpenAI-compatible server."""
 import asyncio
 import json
 
@@ -24,7 +24,7 @@ def test_end_to_end(tmp_path):
     src.write_text("".join(json.dumps({
         "key": f"q{i}", "question": "What is asthma?", "answer": "Asthma is a chronic lung disease.",
         "passages": [{"title": "Asthma", "text": "A lung disease.", "score": i / 10}]}) + "\n" for i in range(9)))
-    work = tmp_path / "e7"
+    work = tmp_path / "e8"
     tier_gap.sample(work, str(src), 6, seed=0)
 
     async def go():
