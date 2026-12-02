@@ -41,6 +41,31 @@ def _pct(values: list[float], q: float) -> float | None:
     return float(np.percentile(values, q)) if values else None
 
 
+def merge_replicas(paths: list[str], runs: list[tuple[dict, list[dict]]]) -> list[tuple[dict, list[dict]]]:
+    """E7: several loadgens ran at once, each on its own replica and its own half of the questions
+    (files `<policy>_n<N>_r<i>.jsonl` in one directory, every record carrying the TOTAL N). Concatenate
+    the turns of each (policy, N, directory) group so it summarizes as one run. Runs that are alone in
+    their group (E4, E6) pass through unchanged."""
+    groups: dict[tuple, list[tuple[dict, list[dict]]]] = {}
+    for path, (meta, records) in zip(paths, runs):
+        groups.setdefault((meta["policy"], meta["n_callers"], str(Path(path).resolve().parent)), []).append((meta, records))
+    merged = []
+    for members in groups.values():
+        if len(members) == 1:
+            merged.append(members[0])
+            continue
+        first = members[0][0]
+        for m, _ in members[1:]:
+            if (m["duration_s"], m["warmup_s"]) != (first["duration_s"], first["warmup_s"]):
+                raise SystemExit(f"cannot merge {first['run_id']} and {m['run_id']}: different duration/warmup")
+        meta = dict(first)
+        meta["run_id"] = re.sub(r"_r\d+$", "", first["run_id"])
+        meta["member_run_ids"] = [m["run_id"] for m, _ in members]
+        meta["replicas"] = len(members)
+        merged.append((meta, [r for _, recs in members for r in recs]))
+    return merged
+
+
 def summarize_asr(meta: dict, records: list[dict]) -> list[dict]:
     """WER per run, ASR model and injected SNR, using successful measured turns.
 
@@ -115,7 +140,8 @@ def summarize_run(meta: dict, records: list[dict], judgments: dict[str, dict] | 
         row[f"llm_{tier}"] = (sum(r["llm_model"] == tier for r in ok) / len(ok)) if ok else None
     row["asr_large"] = (sum(r["asr_model"] == "large" for r in ok) / len(ok)) if ok else None
     row["wer"] = _wer([r["question_text"] for r in ok], [r["transcript"] for r in ok])
-    graded = [j for j in (judgments or {}).get(meta["run_id"], {}).values() if j["score"] is not None]
+    ids = meta.get("member_run_ids", [meta["run_id"]])  # merged E7 groups hold one run_id per replica
+    graded = [j for rid in ids for j in (judgments or {}).get(rid, {}).values() if j["score"] is not None]
     row["judged"] = len(graded)
     row["quality"] = float(np.mean([j["score"] for j in graded])) if graded else None
     row["unsafe"] = (sum(bool(j["unsafe"]) for j in graded) / len(graded)) if graded else None
@@ -156,6 +182,8 @@ def main() -> None:
     p.add_argument("runs", nargs="+", help="run .jsonl files written by voiceagent.loadgen")
     p.add_argument("--out", help="write the table as CSV here")
     p.add_argument("--asr-out", help="write WER by ASR model and injected SNR as CSV (requires jiwer)")
+    p.add_argument("--merge-replicas", action="store_true",
+                   help="E7: combine files with the same policy and total N in one directory (one per replica)")
     p.add_argument("--judgments", help="output of `voiceagent.analysis.judge grade`, adds quality columns")
     a = p.parse_args()
     paths = [x for x in a.runs if not x.endswith(".meta.json")]
@@ -163,6 +191,8 @@ def main() -> None:
         p.error("provide at least one run .jsonl file")
     judgments = load_judgments(a.judgments) if a.judgments else None
     runs = [load_run(x) for x in paths]
+    if a.merge_replicas:
+        runs = merge_replicas(paths, runs)
     rows = sorted((summarize_run(meta, records, judgments) for meta, records in runs),
                   key=lambda r: (r["policy"], r["n"]))
     asr_rows = []
