@@ -20,6 +20,14 @@ Figures written:
     e6_layout.png       8-GPU vs 16-GPU
     overview.png        every run at one caller count, side by side
     summary_table.csv   the numbers behind overview.png
+
+ 
+ 
+    
+    
+Run Command : 
+    cd distributed-voice-agent/figuresForExperiments
+    python plot_experiments.py --results ../results --out-dir output    
 """
 import argparse
 import glob
