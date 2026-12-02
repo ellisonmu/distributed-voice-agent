@@ -79,6 +79,25 @@ rescored the FSDP adapter at 60.6 % (one question differs between the two runs).
 Limitation: the decision-loss variant was chosen after seeing the first adapters' results on the
 same `val.jsonl`, so its 74.7 % is optimistic. There is no separate test split.
 
+## Llama 3.1 70B rerun
+
+After E8, the middle tier was switched to Llama 3.1 70B and the router set rebuilt: the 70B answers
+were regenerated (job `62295988`), relabelled by the 405B (`62295989`; data in
+`$DATA_DIR/distill-llama31`, 3,773 train / 198 val), and the decision-loss FSDP adapter retrained
+with the same settings (`62295990`, adapter `$SCRATCH/router-fsdp-decision-llama31/adapter`).
+Scored by job `62295991` on the new `val.jsonl`. This adapter is the one served in the 3.1 runs of
+E2–E6.
+
+| Router | Accuracy | 8B vs. send up | Macro F1 | Predicted ANSWER / ESCALATE / EXPERT |
+|---|---|---|---|---|
+| Base 8B, prompt only | 42.9 % | 60.1 % | 0.24 | 153 / 43 / 0 (2 unparsed) |
+| FSDP adapter, loss on the decision token only | **76.3 %** | 78.3 % | 0.52 | 99 / 0 / 99 |
+
+Label counts: ANSWER 94, ESCALATE 9, EXPERT 95. The fine-tuned router's ANSWER recall is 80 %
+(75 of 94) and EXPERT recall 80 % (76 of 95); as before it never predicts ESCALATE, and the base 8B
+never predicts EXPERT. The labels differ from the 3.3 set, so 76.3 % is not directly comparable
+with 74.7 %; the same caveat about choosing the decision-loss variant on `val.jsonl` applies.
+
 ## Where the numbers are
 
 - Perlmutter: `$SCRATCH/router-{ddp,fsdp}/` (`summary.json`, `metrics.jsonl`, `adapter/`).
