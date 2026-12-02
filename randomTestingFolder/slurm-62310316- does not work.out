@@ -1,0 +1,183 @@
+A=nid001473 nid002568 nid002569 nid002572 B=nid003157 nid003201 nid003597 nid003605 run_dir=logs/run-62310316
+slurm/node1_services.sh: line 23: /pscratch/sd/l/lukasart/envs/asr/bin/python: No such file or directory
+srun: error: nid001473: task 0: Exited with exit code 127
+srun: Terminating StepId=62310316.3
+slurm/node1_services.sh: line 23: /pscratch/sd/l/lukasart/envs/asr/bin/python: No such file or directory
+srun: error: nid003157: task 0: Exited with exit code 127
+srun: Terminating StepId=62310316.6
+healthy: http://nid002568:8100
+healthy: http://nid003201:8100
+healthy: http://nid002569:8200
+healthy: http://nid003597:8200
+not healthy after 2400s: ['http://nid001473:8001', 'http://nid001473:8002', 'http://nid001473:8003', 'http://nid001473:9001', 'http://nid001473:9002', 'http://nid001473:9003', 'http://nid001473:9004', 'http://nid001473:9011', 'http://nid001473:9012', 'http://nid001473:9013']
+not healthy after 2400s: ['http://nid003157:8001', 'http://nid003157:8002', 'http://nid003157:8003', 'http://nid003157:9001', 'http://nid003157:9002', 'http://nid003157:9003', 'http://nid003157:9004', 'http://nid003157:9011', 'http://nid003157:9012', 'http://nid003157:9013']
+Traceback (most recent call last):
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/utils/hub.py", line 537, in cached_files
+Traceback (most recent call last):
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/utils/hub.py", line 537, in cached_files
+    hf_hub_download(
+    hf_hub_download(
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/utils/_validators.py", line 89, in _inner_fn
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/utils/_validators.py", line 89, in _inner_fn
+    return fn(*args, **kwargs)
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/utils/_http.py", line 277, in _inner
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/utils/_http.py", line 277, in _inner
+    return fn(*args, **kwargs)
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/file_download.py", line 1048, in hf_hub_download
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/file_download.py", line 1048, in hf_hub_download
+    return _hf_hub_download_to_cache_dir(
+    return _hf_hub_download_to_cache_dir(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/file_download.py", line 1195, in _hf_hub_download_to_cache_dir
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/file_download.py", line 1195, in _hf_hub_download_to_cache_dir
+    _raise_on_head_call_error(head_call_error, force_download, local_files_only)
+    _raise_on_head_call_error(head_call_error, force_download, local_files_only)
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/file_download.py", line 1962, in _raise_on_head_call_error
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/huggingface_hub/file_download.py", line 1962, in _raise_on_head_call_error
+    raise LocalEntryNotFoundError(
+huggingface_hub.errors.LocalEntryNotFoundError: Cannot find the requested files in the disk cache and outgoing traffic has been disabled. To enable hf.co look-ups and downloads online, set 'local_files_only' to False.
+
+The above exception was the direct cause of the following exception:
+    raise LocalEntryNotFoundError(
+
+Traceback (most recent call last):
+huggingface_hub.errors.LocalEntryNotFoundError: Cannot find the requested files in the disk cache and outgoing traffic has been disabled. To enable hf.co look-ups and downloads online, set 'local_files_only' to False.
+
+  File "<frozen runpy>", line 198, in _run_module_as_main
+The above exception was the direct cause of the following exception:
+
+  File "<frozen runpy>", line 88, in _run_code
+Traceback (most recent call last):
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/loadgen.py", line 155, in <module>
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/loadgen.py", line 155, in <module>
+    main()
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/loadgen.py", line 149, in main
+    main()
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/loadgen.py", line 149, in main
+    path = asyncio.run(run(a.config, a.eval, a.n, a.policy, a.duration, a.warmup, a.think, a.out, a.seed,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/global/homes/l/lukasart/.conda/envs/py311/lib/python3.11/asyncio/runners.py", line 190, in run
+    path = asyncio.run(run(a.config, a.eval, a.n, a.policy, a.duration, a.warmup, a.think, a.out, a.seed,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/global/homes/l/lukasart/.conda/envs/py311/lib/python3.11/asyncio/runners.py", line 190, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/global/homes/l/lukasart/.conda/envs/py311/lib/python3.11/asyncio/runners.py", line 118, in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+  File "/global/homes/l/lukasart/.conda/envs/py311/lib/python3.11/asyncio/runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/global/homes/l/lukasart/.conda/envs/py311/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/global/homes/l/lukasart/.conda/envs/py311/lib/python3.11/asyncio/base_events.py", line 654, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/loadgen.py", line 92, in run
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/loadgen.py", line 92, in run
+    orch = Orchestrator(cfg, http, make_retriever(cfg.rag), clock)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^
+    orch = Orchestrator(cfg, http, make_retriever(cfg.rag), clock)
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/rag.py", line 56, in make_retriever
+                                   ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/rag.py", line 56, in make_retriever
+    return FaissRetriever(rag_cfg["index_dir"])
+    return FaissRetriever(rag_cfg["index_dir"])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/rag.py", line 40, in __init__
+  File "/global/u2/l/lukasart/distributed-voice-agent/voiceagent/rag.py", line 40, in __init__
+    self.model = SentenceTransformer(meta["model"], device="cpu")
+    self.model = SentenceTransformer(meta["model"], device="cpu")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/util/decorators.py", line 46, in wrapper
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/util/decorators.py", line 46, in wrapper
+    return func(*args, **kwargs)
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/sentence_transformer/model.py", line 207, in __init__
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/sentence_transformer/model.py", line 207, in __init__
+    super().__init__(
+    super().__init__(
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/base/model.py", line 290, in __init__
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/base/model.py", line 290, in __init__
+    modules, self.module_kwargs = self._load_modules(
+    modules, self.module_kwargs = self._load_modules(
+                                  ^^^^^^^^^^^^^^^^^^^
+                                  ^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/base/model.py", line 1242, in _load_modules
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/base/model.py", line 1242, in _load_modules
+    return self._load_default_modules(model_name_or_path, **load_kwargs)
+    return self._load_default_modules(model_name_or_path, **load_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/sentence_transformer/model.py", line 1286, in _load_default_modules
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/sentence_transformer/model.py", line 1286, in _load_default_modules
+    transformer_model = Transformer(
+    transformer_model = Transformer(
+                        ^^^^^^^^^^^^
+                        ^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/util/decorators.py", line 92, in wrapper
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/util/decorators.py", line 92, in wrapper
+    return func(*args, **kwargs)
+    return func(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/base/modules/transformer.py", line 883, in __init__
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/base/modules/transformer.py", line 883, in __init__
+    config, is_peft_model = self._load_config(model_name_or_path, backend, config_kwargs)
+    config, is_peft_model = self._load_config(model_name_or_path, backend, config_kwargs)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/base/modules/transformer.py", line 2305, in _load_config
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/sentence_transformers/base/modules/transformer.py", line 2305, in _load_config
+    return AutoConfig.from_pretrained(model_name_or_path, **config_kwargs), False
+    return AutoConfig.from_pretrained(model_name_or_path, **config_kwargs), False
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/models/auto/configuration_auto.py", line 407, in from_pretrained
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/models/auto/configuration_auto.py", line 407, in from_pretrained
+    config_dict, unused_kwargs = PreTrainedConfig.get_config_dict(pretrained_model_name_or_path, **kwargs)
+    config_dict, unused_kwargs = PreTrainedConfig.get_config_dict(pretrained_model_name_or_path, **kwargs)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/configuration_utils.py", line 936, in get_config_dict
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/configuration_utils.py", line 936, in get_config_dict
+    config_dict, kwargs = cls._get_config_dict(pretrained_model_name_or_path, **kwargs)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    config_dict, kwargs = cls._get_config_dict(pretrained_model_name_or_path, **kwargs)
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/configuration_utils.py", line 988, in _get_config_dict
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/configuration_utils.py", line 988, in _get_config_dict
+    resolved_config_file = cached_file(
+    resolved_config_file = cached_file(
+                           ^^^^^^^^^^^^
+                           ^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/utils/hub.py", line 370, in cached_file
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/utils/hub.py", line 370, in cached_file
+    file = cached_files(path_or_repo_id=path_or_repo_id, filenames=[filename], **kwargs)
+    file = cached_files(path_or_repo_id=path_or_repo_id, filenames=[filename], **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/utils/hub.py", line 620, in cached_files
+  File "/pscratch/sd/l/lukasart/envs/voiceagent/lib/python3.11/site-packages/transformers/utils/hub.py", line 620, in cached_files
+    raise OSError(
+    raise OSError(
+OSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.
+Check your internet connection or see how to run the library in offline mode at 'https://huggingface.co/docs/transformers/installation#offline-mode'.
+OSError: We couldn't connect to 'https://huggingface.co' to load the files, and couldn't find them in the cached files.
+Check your internet connection or see how to run the library in offline mode at 'https://huggingface.co/docs/transformers/installation#offline-mode'.
