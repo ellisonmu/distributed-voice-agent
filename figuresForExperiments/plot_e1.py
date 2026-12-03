@@ -77,7 +77,7 @@ def model(ax):
 PANELS = {"e1_ttfa": ttfa, "e1_deadline_hit": hit, "e1_wer_by_noise": wer, "e1_latency_model": model}
 
 if __name__ == "__main__":
-    out = "/mnt/user-data/outputs/"
+    out = "./"
     fig, axs = plt.subplots(2, 2, figsize=(13, 9.5))
     for ax, f in zip(axs.flat, PANELS.values()): f(ax)
     fig.suptitle("E1 Calibration: 16-GPU layout, base 8B router (job 62051673)", fontsize=13, y=.995)
