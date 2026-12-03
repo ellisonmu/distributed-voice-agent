@@ -46,6 +46,7 @@ import pandas as pd
 # adaptive config (16 GPUs, FSDP router trained on decision token, bank filler,
 # retrieval on). Change the prefix if a different run is your baseline.
 REFERENCE_PREFIX = "e3_router_decision_loss"
+E4_FILLER = "generated"  # set by --filler
 
 # prefix -> (display label, colour)
 RUNS = {
@@ -144,7 +145,7 @@ def standard_panels(series, suptitle, extra_note=None):
     fig, axes = plt.subplots(2, 3, figsize=(14, 7.5))
     metric_lines(axes[0, 0], series, "ttfa_p50", "seconds", "Time to first audio, p50")
     metric_lines(axes[0, 1], series, "ttfa_p95", "seconds", "Time to first audio, p95")
-    metric_lines(axes[0, 2], series, "ttsa_p95", "seconds", "Time to full answer, p95")
+    metric_lines(axes[0, 2], series, "ttsa_p95", "seconds", "Time to first answer audio, p95")
     metric_lines(axes[1, 0], series, "stalled", "% of turns", "Turns with a stall", pct=True)
     metric_lines(axes[1, 1], series, "quality", "judge score (0-1)", "Answer quality (405B judge)")
     metric_lines(axes[1, 2], series, "escalated", "% of turns", "Escalated to larger model", pct=True)
@@ -239,17 +240,18 @@ def plot_e4(d, s, out_dir, fmt):
     series = [(POLICY_STYLE[p][0], POLICY_STYLE[p][1], df[df.policy == p], "-") for p in pols]
     metric_lines(axes[0, 0], series, "ttfa_p50", "seconds", "Time to first audio, p50", log=True)
     metric_lines(axes[0, 1], series, "ttfa_p95", "seconds", "Time to first audio, p95", log=True)
-    metric_lines(axes[0, 2], series, "ttsa_p95", "seconds", "Time to full answer, p95", log=True)
+    metric_lines(axes[0, 2], series, "ttsa_p95", "seconds", "Time to first answer audio, p95", log=True)
     metric_lines(axes[1, 0], series, "turns_per_min", "turns / min", "Throughput")
     metric_lines(axes[1, 1], series, "quality", "judge score (0-1)", "Answer quality (405B judge)")
     metric_lines(axes[1, 2], series, "ttfa_le_1.0", "% of turns", "Turns with first audio <= 1.0 s",
                  pct=True)
     axes[1, 1].set_ylim(0, 1)
     axes[0, 0].legend(loc="upper left")
-    fig.suptitle("E4: routing policies (16 GPUs, generated filler)", fontsize=12, fontweight="bold")
-    fig.text(0.5, -0.01, "Adaptive here uses generated filler, so its full-answer time includes the "
-             "filler line; other experiments use the bank filler and are not directly comparable.",
-             ha="center", fontsize=8, style="italic")
+    fig.suptitle(f"E4: routing policies (16 GPUs, {E4_FILLER} filler)", fontsize=12, fontweight="bold")
+    if E4_FILLER == "generated":
+        fig.text(0.5, -0.01, "Adaptive here uses generated filler, so its answer start includes the "
+                 "filler line; other experiments use the bank filler and are not directly comparable.",
+                 ha="center", fontsize=8, style="italic")
     save(fig, out_dir, "e4_policies", fmt)
 
     if s is None:
@@ -291,7 +293,7 @@ def plot_e5(d, s, out_dir, fmt):
             rows.append((k, r.iloc[0]))
     panels = [
         (["ttfa_p50", "ttfa_p95"], "Time to first audio (s)"),
-        (["ttsa_p50", "ttsa_p95"], "Time to full answer (s)"),
+        (["ttsa_p50", "ttsa_p95"], "Time to first answer audio (s)"),
         (["stalled"], "Stalled turns (%)"),
         (["quality"], "Answer quality (0-1)"),
         (["escalated"], "Escalated (%)"),
@@ -408,7 +410,12 @@ def main():
     ap.add_argument("--fmt", default="png", choices=["png", "pdf", "svg"])
     ap.add_argument("--min-callers", type=int, default=8,
                     help="drop caller counts below this (n=1 runs only have 2 turns). default 8")
+    ap.add_argument("--filler", default="generated", choices=["generated", "bank"],
+                    help="filler used by the E4 run: generated (Llama 3.3 run) or bank (Llama 3.1 run)")
     args = ap.parse_args()
+    global E4_FILLER
+    E4_FILLER = args.filler
+    POLICY_STYLE["adaptive"] = (f"Adaptive ({E4_FILLER} filler)", POLICY_STYLE["adaptive"][1])
 
     os.makedirs(args.out_dir, exist_ok=True)
     print(f"Loading from {args.results}")
