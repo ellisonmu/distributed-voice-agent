@@ -32,6 +32,7 @@ launch_replica() {
   NODE1=$n1 NODE2=$n2 NODE3=$n3 NODE4=$n4 TURBO_HEAD=$n3 srun --overlap -N1 -n1 -w "$n3" --gpus-per-node=4 bash slurm/turbo_ray.sh head "$dir" &
   NODE1=$n1 NODE2=$n2 NODE3=$n3 NODE4=$n4 TURBO_HEAD=$n3 srun --overlap -N1 -n1 -w "$n4" --gpus-per-node=4 bash slurm/turbo_ray.sh worker "$dir" &
 }
+trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
 launch_replica "$RUN_DIR/A" "$NODE1" "$NODE2" "$NODE3" "$NODE4"
 launch_replica "$RUN_DIR/B" "$NODE5" "$NODE6" "$NODE7" "$NODE8"
 echo "A=${NODES[*]:0:4} B=${NODES[*]:4:4} run_dir=$RUN_DIR"
@@ -41,7 +42,8 @@ echo "A=${NODES[*]:0:4} B=${NODES[*]:4:4} run_dir=$RUN_DIR"
 ha=$!
 "$PY" -m voiceagent.health --config configs/cluster_32gpu_b.yaml --timeout 2400 &
 hb=$!
-wait "$ha" && wait "$hb"
+wait "$ha"
+wait "$hb"
 
 for policy in $SWEEP_POLICIES; do
   for n in $SWEEP_N; do
