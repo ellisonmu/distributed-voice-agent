@@ -1,0 +1,3 @@
+router,questions,accuracy
+base_8b,198,0.429
+fine_tuned_8b,198,0.763

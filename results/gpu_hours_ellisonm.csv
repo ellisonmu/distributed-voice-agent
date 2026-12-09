@@ -1,0 +1,11 @@
+category,gpu_hours_llama33,gpu_hours_llama31
+E1 calibration,11.9,0
+E2 RAG off,3.6,4.2
+E3 router variants,9.3,4.2
+E4 routing policies,17.0,17.5
+E5 model layouts,21.7,9.9
+E6 8 GPUs,2.3,2.1
+E8 70B vs 405B,7.8,0
+Router data + fine-tuning,23.8,0
+Grading (405B judge),7.3,0
+Bring-up and tests,30.1,0
