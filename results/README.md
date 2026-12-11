@@ -17,6 +17,7 @@ tier, including its own, so it is uniformly more lenient rather than lenient on 
 | `e5_405b_tp2pp4_62192068.csv` | E5 | 405B at TP=2 x PP=4 |
 | `e5_one_small_replica_62192888.csv` | E5 | one 8B replica instead of three |
 | `e6_8gpu_62192065.csv` | E6 | 8-GPU layout (no 405B) |
+| `e7_32gpu_asr_by_snr_62859123.csv` | E7 | 32-GPU layout |
 
 E5 with the 405B at TP=8 across two nodes (job 62192067) failed during CUDA graph capture of the
 cross-node all-reduce and has no results.
