@@ -5,7 +5,8 @@
 
 ## Runs
 
-Adaptive policy on the 16-GPU layout, `N` = 8, 32, 64, 128, with the 12 fixed filler lines and Llama 3.1 70B / 405B tiers, graded by the 405B judge. 
+Adaptive policy on the new 32-GPU layout, `N` = 8, 32, 64, 128, with the 12 fixed filler lines and Llama 3.1 70B / 405B tiers, graded by the 405B judge. 
+32-GPU layout is two 16-GPU layouts working in tandem on calls coming in. 
 
 | Policy | N | Turns | TTFA p50 | TTFA p95 | TTFA ≤ 1 s | TTSA p50 / p95 | Stalled | Quality |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
