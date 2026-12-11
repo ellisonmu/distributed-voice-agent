@@ -809,6 +809,7 @@ with usable label counts.
 - [x] E5 layouts: 70B TP=2, 405B TP=2 × PP=4, one 8B replica (jobs `62192066`, `62192068`,
       `62192888`); 405B TP=8 across nodes failed (job `62192067`) ([write-up](docs/e5-parallelism.md))
 - [x] E6 on 8 GPUs (job `62192065`; [write-up](docs/e6-scaling.md))
+- [x] E7 on 32 GPUs (job `62859123`; [write-up](docs/e7-scaling.md))
 - [x] E2: Llama 3.1 70B RAG off `62295994` vs. adaptive rows of `62295993` at N=8/32/64;
       Llama 3.3 70B fallback `62192070` vs. `62192063` at N=8/32
       ([write-up](docs/e2-rag.md), Thomas Wei)
