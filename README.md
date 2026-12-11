@@ -819,7 +819,7 @@ with usable label counts.
       (from `results/`, written to `figures/`)
 
 **6. Demo and report.**
-- [ ] Demo: the four calls from `docs/pipeline-diagram.html` (easy → 8B; medium → filler + 70B;
+- [X] Demo: the four calls from `docs/pipeline-diagram.html` (easy → 8B; medium → filler + 70B;
       expert → filler + 405B; noisy → large ASR). Still to build: a script that stitches a
       turn's filler and answer audio into one WAV at their real play times.
-- [ ] Report and slides
+- [X] Report and slides
