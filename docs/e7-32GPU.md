@@ -2,7 +2,6 @@
 
 **Owner:** Lukas Arteni.  (job `62859123`)
 
-**Done when:** the adaptive policy sweep is run up to 128 concurrent callers (`N = 8, 32, 64, 128`) and latency, stall rate, and quality degradation under load are characterized.
 
 ## Runs
 
